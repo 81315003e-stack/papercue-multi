@@ -184,14 +184,12 @@
             <label class="f">AI 供應商
               <select id="provider">
                 <option value="openrouter">OpenRouter</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini</option>
                 <option value="anthropic">Anthropic</option>
               </select>
             </label>
-            <div id="descOpenrouter" class="stack" style="gap:6px">
-              <p class="muted" style="margin:0">需要 OpenRouter 金鑰（在 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> 建立，先儲值，依用量計費）。可選 Claude、GPT、Gemini 等模型。金鑰只存在這台裝置的瀏覽器，直接送到 OpenRouter。</p>
-              <p class="muted" style="margin:0">未發表論文請避免使用名稱帶 <code>:free</code> 的免費模型，部分供應商會保留或拿資料訓練；可在 OpenRouter 的 Settings › Privacy 關閉。</p>
-            </div>
-            <p id="descAnthropic" class="muted" style="margin:0" hidden>需要你自己的 Anthropic API 金鑰（在 console.anthropic.com 建立，用量依 API 計費）。金鑰只存在這台裝置的瀏覽器，直接送到 Anthropic，不會上傳到其他地方。</p>
+            <div id="providerDesc" class="stack" style="gap:6px"></div>
             <label class="f">API 金鑰<input type="password" id="apiKey" placeholder="sk-or-..." autocomplete="off"></label>
             <label class="check"><input type="checkbox" id="rememberKey"> 記住金鑰</label>
             <p id="modelWarn" class="muted warn-text" style="margin:0" hidden>模型名稱格式可能不符合新的供應商</p>
@@ -199,7 +197,7 @@
               <div class="stack" style="margin-top:8px">
                 <label class="f">速度優先模型<input type="text" id="modelQuick"></label>
                 <label class="f">品質優先模型<input type="text" id="modelQuality"></label>
-                <p id="modelHelpOr" class="muted" style="margin:0">查詢可用模型名稱：<a href="https://openrouter.ai/models" target="_blank" rel="noopener">openrouter.ai/models</a></p>
+                <p id="modelHelp" class="muted" style="margin:0">查詢可用模型名稱：<a id="modelHelpLink" href="https://openrouter.ai/models" target="_blank" rel="noopener">openrouter.ai/models</a></p>
               </div>
             </details>
           </div>
