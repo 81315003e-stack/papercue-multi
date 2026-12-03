@@ -1,6 +1,6 @@
 # PaperCue · 研究者的會議小抄
 
-> 本版本改自原作者：同學（請填姓名或 GitHub 帳號）的 PaperCue，新增 OpenRouter、OpenAI 與 Google Gemini 直連支援（連同原本的 Anthropic 共四家供應商）。
+> 本版本改自原作者：zihyan97 的 PaperCue，新增 OpenRouter、OpenAI 與 Google Gemini 直連支援（連同原本的 Anthropic 共四家供應商）。
 
 研討會 Q&A 即時翻譯與擬答助手。事先匯入論文，現場用手機聽取觀眾提問，即時翻成中文，並擬出 30 秒內、附論文頁碼依據的回答。
 
