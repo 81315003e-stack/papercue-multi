@@ -29,6 +29,7 @@
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
 button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--primary)}
 h1,h2,h3{text-wrap:balance;margin:0}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .main{max-width:760px;margin:0 auto;padding-block:14px 40px}

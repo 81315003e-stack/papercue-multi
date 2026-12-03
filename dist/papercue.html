@@ -39,6 +39,7 @@
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
 button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--primary)}
 h1,h2,h3{text-wrap:balance;margin:0}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .main{max-width:760px;margin:0 auto;padding-block:14px 40px}
@@ -372,13 +373,25 @@ body.mode-claude .only-web, body.mode-web .only-claude{display:none!important}
           </div>
           <p id="connWhy" class="muted" style="margin:0;color:var(--ink);background:var(--live-soft);padding:10px 12px;border-radius:10px" hidden></p>
           <div id="connApi" class="stack" hidden>
-            <p class="muted" style="margin:0">需要你自己的 Anthropic API 金鑰（在 console.anthropic.com 建立，用量依 API 計費）。金鑰只存在這台裝置的瀏覽器，直接送到 Anthropic，不會上傳到其他地方。</p>
-            <label class="f">API 金鑰<input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off"></label>
+            <label class="f">AI 供應商
+              <select id="provider">
+                <option value="openrouter">OpenRouter</option>
+                <option value="anthropic">Anthropic</option>
+              </select>
+            </label>
+            <div id="descOpenrouter" class="stack" style="gap:6px">
+              <p class="muted" style="margin:0">需要 OpenRouter 金鑰（在 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a> 建立，先儲值，依用量計費）。可選 Claude、GPT、Gemini 等模型。金鑰只存在這台裝置的瀏覽器，直接送到 OpenRouter。</p>
+              <p class="muted" style="margin:0">未發表論文請避免使用名稱帶 <code>:free</code> 的免費模型，部分供應商會保留或拿資料訓練；可在 OpenRouter 的 Settings › Privacy 關閉。</p>
+            </div>
+            <p id="descAnthropic" class="muted" style="margin:0" hidden>需要你自己的 Anthropic API 金鑰（在 console.anthropic.com 建立，用量依 API 計費）。金鑰只存在這台裝置的瀏覽器，直接送到 Anthropic，不會上傳到其他地方。</p>
+            <label class="f">API 金鑰<input type="password" id="apiKey" placeholder="sk-or-..." autocomplete="off"></label>
             <label class="check"><input type="checkbox" id="rememberKey"> 記住金鑰</label>
+            <p id="modelWarn" class="muted warn-text" style="margin:0" hidden>模型名稱格式可能不符合新的供應商</p>
             <details><summary class="muted" style="cursor:pointer">進階：指定模型</summary>
               <div class="stack" style="margin-top:8px">
                 <label class="f">速度優先模型<input type="text" id="modelQuick"></label>
                 <label class="f">品質優先模型<input type="text" id="modelQuality"></label>
+                <p id="modelHelpOr" class="muted" style="margin:0">查詢可用模型名稱：<a href="https://openrouter.ai/models" target="_blank" rel="noopener">openrouter.ai/models</a></p>
               </div>
             </details>
           </div>
@@ -436,7 +449,7 @@ body.mode-claude .only-web, body.mode-web .only-claude{display:none!important}
  * Runs in two places with the same code:
  *   - claude.ai artifact: window.claude exists → AI via the viewer's Claude account ("sample"),
  *     data synced to the viewer's own account ("db" + "user"), export via "downloads".
- *   - any website (Netlify, GitHub Pages, localhost): AI via the user's own Anthropic API key,
+ *   - any website (Netlify, GitHub Pages, localhost): AI via the user's own OpenRouter or Anthropic API key,
  *     data kept in this browser's localStorage only.
  *
  * Sections (search for the "/* ----------------" headers):
@@ -463,10 +476,16 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const MIC_WORKS = !!SR && !IN_VIEWER;   // claude.ai frames refuse the microphone
 document.body.classList.add(IN_VIEWER ? "mode-claude" : "mode-web");
 
+const MODELS = {
+  openrouter: { quick:"anthropic/claude-haiku-5.5", quality:"anthropic/claude-sonnet-5.5" },
+  anthropic:  { quick:"claude-haiku-5-5",           quality:"claude-sonnet-5-5" }
+};
 const DEF = { audLang:"en-US", replyLang:"same", length:"short", speed:"quick", fontSize:18, autoTranslate:true, skipRefs:true,
-  modelQuick:"claude-haiku-5-5", modelQuality:"claude-sonnet-5-5" };
-let state = { talks:[], activeId:null, settings:{...DEF}, apiKey:"", rememberKey:true, updatedAt:0 };
+  provider:"openrouter", modelQuick:MODELS.openrouter.quick, modelQuality:MODELS.openrouter.quality };
+let state = { talks:[], activeId:null, settings:{...DEF}, apiKeys:{ openrouter:"", anthropic:"" }, rememberKey:true, updatedAt:0 };
 const S = () => state.settings;
+const prov = () => (S().provider === "anthropic" ? "anthropic" : "openrouter");
+const curKey = () => (state.apiKeys && state.apiKeys[prov()]) || "";
 
 /* ---------------- local storage: several talks, each with its own papers and Q&A record ---------------- */
 function newTalk(o){ return Object.assign({ id:newId(), title:"", venue:"", date:"", notes:"", docs:[], predicted:[], history:[], created:Date.now() }, o || {}); }
@@ -480,7 +499,26 @@ function fixTalk(t){
 function load(){
   try{
     const raw = localStorage.getItem(LS);
-    if(raw){ const s = JSON.parse(raw); state = {...state, ...s, settings:{...DEF, ...(s.settings||{})}}; }
+    if(raw){
+      const s = JSON.parse(raw);
+      const hadProvider = !!(s.settings && (s.settings.provider === "openrouter" || s.settings.provider === "anthropic"));
+      const legacyKey = typeof s.apiKey === "string" ? s.apiKey.trim() : "";
+      state = { ...state, ...s, settings:{ ...DEF, ...(s.settings || {}) }, apiKeys:{ openrouter:"", anthropic:"", ...(s.apiKeys || {}) } };
+      if(legacyKey && !state.apiKeys.anthropic) state.apiKeys.anthropic = legacyKey;
+      delete state.apiKey;
+      if(!hadProvider){
+        if(legacyKey){
+          state.settings.provider = "anthropic";
+          if(!s.settings || !s.settings.modelQuick) state.settings.modelQuick = MODELS.anthropic.quick;
+          if(!s.settings || !s.settings.modelQuality) state.settings.modelQuality = MODELS.anthropic.quality;
+        }else{
+          state.settings.provider = "openrouter";
+          if(state.settings.modelQuick === MODELS.anthropic.quick) state.settings.modelQuick = MODELS.openrouter.quick;
+          if(state.settings.modelQuality === MODELS.anthropic.quality) state.settings.modelQuality = MODELS.openrouter.quality;
+        }
+      }
+      if(state.settings.provider !== "openrouter" && state.settings.provider !== "anthropic") state.settings.provider = "openrouter";
+    }
   }catch(e){}
   if(!Array.isArray(state.talks) || !state.talks.length){
     state.talks = [newTalk({ title:state.title || "", notes:state.notes || "", docs:state.docs || [], predicted:state.predicted || [], history:state.history || [] })];
@@ -493,7 +531,10 @@ function load(){
 }
 let saveWarned = false;
 function saveLocal(){
-  try{ localStorage.setItem(LS, JSON.stringify({...state, apiKey: state.rememberKey ? state.apiKey : ""})); }
+  try{
+    const apiKeys = state.rememberKey ? state.apiKeys : { openrouter:"", anthropic:"" };
+    localStorage.setItem(LS, JSON.stringify({...state, apiKeys}));
+  }
   catch(e){ if(!saveWarned && !cloud.db){ saveWarned = true; toast("資料太大，無法存進這個瀏覽器。這次可以照常使用，重新整理後要重新匯入。"); } }
 }
 const dirtyHist = new Set();
@@ -598,7 +639,7 @@ async function pull(first){
     if(!next.length) next.push(newTalk());
     state.talks = next;
     if(!state.talks.some(t => t.id === state.activeId)) state.activeId = (state.talks.some(t => t.id === p.activeId) ? p.activeId : state.talks[0].id);
-    state.settings = { ...DEF, ...(p.settings || {}), fontSize: state.settings.fontSize, modelQuick: state.settings.modelQuick, modelQuality: state.settings.modelQuality };
+    state.settings = { ...DEF, ...(p.settings || {}), fontSize: state.settings.fontSize, provider: state.settings.provider, modelQuick: state.settings.modelQuick, modelQuality: state.settings.modelQuality };
     chunkCache.clear();
     if(cur && !T().history.includes(cur)) { cur = null; viewing = null; }
     state.updatedAt = remote;
@@ -694,7 +735,7 @@ async function exportRecord(){
 const engine = { mode:"pending", sample:null, why:"" };
 let FRAMED = false; try{ FRAMED = window.self !== window.top; }catch(e){ FRAMED = true; }
 const NO_ENGINE_MSG = {
-  outside:"請先到最下方「設定」貼上你自己的 Anthropic API 金鑰，就能開始翻譯與回答。金鑰只存在這台裝置的瀏覽器。",
+  outside:"請先到最下方「設定」選擇 AI 供應商並貼上金鑰，就能開始翻譯與回答。金鑰只存在這台裝置的瀏覽器。",
   noclaude:"這個畫面沒有把 Claude 提供給頁面使用。請改用瀏覽器登入 claude.ai 後打開 PaperCue（電腦或手機都可以）；若是用 Claude App 開的，可以先更新 App，或改用瀏覽器。"
 };
 async function initEngine(){
@@ -704,7 +745,7 @@ async function initEngine(){
   if(s){ engine.sample = s; engine.mode = "claude"; engine.why = ""; }
   else {
     engine.why = (IN_VIEWER || FRAMED) ? "noclaude" : "outside";
-    engine.mode = state.apiKey ? "api" : "none";
+    engine.mode = curKey() ? "api" : "none";
   }
   renderStatus(); renderConn();
   if(engine.mode === "none") status(NO_ENGINE_MSG[engine.why], true);
@@ -719,44 +760,104 @@ function renderStatus(){
   const p = $("#statusPill"), t = $("#statusText");
   p.classList.remove("ok", "warn");
   if(engine.mode === "claude"){ p.classList.add("ok"); t.textContent = "Claude 已連線"; }
-  else if(engine.mode === "api"){ p.classList.add("ok"); t.textContent = "API 金鑰已設定"; }
+  else if(engine.mode === "api"){ p.classList.add("ok"); t.textContent = (prov() === "openrouter" ? "OpenRouter" : "Anthropic") + " 金鑰已設定"; }
   else if(engine.mode === "pending"){ t.textContent = "連線中…"; }
   else { p.classList.add("warn"); t.textContent = engine.why === "noclaude" ? "Claude 無法連線" : "需要 API 金鑰"; }
+}
+function renderProvider(){
+  const p = prov();
+  $("#provider").value = p;
+  $("#descOpenrouter").hidden = p !== "openrouter";
+  $("#descAnthropic").hidden = p !== "anthropic";
+  $("#modelHelpOr").hidden = p !== "openrouter";
+  $("#apiKey").placeholder = p === "openrouter" ? "sk-or-..." : "sk-ant-...";
 }
 function renderConn(){
   $("#connClaude").hidden = engine.mode !== "claude";
   $("#connApi").hidden = engine.mode === "claude" || engine.mode === "pending";
   $("#connWhy").hidden = !(engine.mode === "none" || engine.mode === "api") || !engine.why;
   $("#connWhy").textContent = NO_ENGINE_MSG[engine.why] || "";
+  renderProvider();
 }
+// ---- BEGIN sse-parse ----
+function httpErrorCode(provider, status){
+  if(status === 401) return "bad_key";
+  if(status === 402 && provider === "openrouter") return "no_credit";
+  if(status === 429) return "rate_limited";
+  return "api_error";
+}
+function parseSseLine(provider, line){
+  const s = (line || "").trim();
+  if(!s || s.startsWith(":") || !s.startsWith("data:")) return {};
+  const payload = s.slice(5).trim();
+  if(!payload) return {};
+  if(provider === "openrouter" && payload === "[DONE]") return { done:true };
+  let ev;
+  try{ ev = JSON.parse(payload); }catch(e){ return {}; }
+  if(!ev || typeof ev !== "object") return {};
+  if(provider === "openrouter"){
+    if(ev.error) return { error: (typeof ev.error === "string" ? ev.error : ev.error.message) || "" };
+    const c = ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
+    return typeof c === "string" && c ? { text:c } : {};
+  }
+  if(ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta"){
+    return typeof ev.delta.text === "string" && ev.delta.text ? { text:ev.delta.text } : {};
+  }
+  if(ev.type === "error"){
+    return { error: (ev.error && ev.error.message) || "" };
+  }
+  return {};
+}
+async function readSse(provider, body, onText){
+  const reader = body.getReader(), dec = new TextDecoder();
+  let buf = "", text = "", finished = false;
+  const feed = line => {
+    const r = parseSseLine(provider, line);
+    if("error" in r) throw { code:"api_error", message:r.error };
+    if(r.done){ finished = true; return; }
+    if(r.text){ text += r.text; onText && onText({ text }); }
+  };
+  try{
+    for(;;){
+      const { value, done } = await reader.read();
+      if(done){
+        buf += dec.decode();
+        if(buf.trim()) feed(buf);
+        break;
+      }
+      buf += dec.decode(value, { stream:true });
+      let i;
+      while((i = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        feed(line);
+        if(finished) break;
+      }
+      if(finished){ try{ await reader.cancel(); }catch(e){} break; }
+    }
+  }catch(e){
+    if(e && e.name === "AbortError") throw { code:"cancelled", text };
+    throw e;
+  }
+  return text;
+}
+// ---- END sse-parse ----
 async function apiStream(prompt, tier, onText, signal){
+  const provider = prov(), key = curKey();
   const model = tier === "quick" ? S().modelQuick : S().modelQuality;
+  const url = provider === "openrouter" ? "https://openrouter.ai/api/v1/chat/completions" : "https://api.anthropic.com/v1/messages";
+  const headers = provider === "openrouter"
+    ? { "Content-Type":"application/json", "Authorization":"Bearer " + key, "HTTP-Referer":location.origin, "X-Title":"PaperCue" }
+    : { "content-type":"application/json", "x-api-key":key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" };
   let res;
   try{
-    res = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", signal,
-      headers:{ "content-type":"application/json", "x-api-key":state.apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
+    res = await fetch(url, { method:"POST", signal, headers,
       body: JSON.stringify({ model, max_tokens:2000, stream:true, messages:[{role:"user", content:prompt}] }) });
   }catch(e){ if(e && e.name === "AbortError") throw {code:"cancelled"}; throw {code:"network", message:String(e)}; }
   if(!res.ok){
     let msg = ""; try{ const j = await res.json(); msg = (j.error && j.error.message) || ""; }catch(e){}
-    throw { code: res.status === 401 ? "bad_key" : res.status === 429 ? "rate_limited" : "api_error", message: msg };
+    throw { code: httpErrorCode(provider, res.status), message: msg };
   }
-  const reader = res.body.getReader(), dec = new TextDecoder();
-  let buf = "", text = "";
-  try{
-    for(;;){
-      const {value, done} = await reader.read(); if(done) break;
-      buf += dec.decode(value, {stream:true});
-      let i;
-      while((i = buf.indexOf("\n")) >= 0){
-        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        if(!line.startsWith("data:")) continue;
-        let ev; try{ ev = JSON.parse(line.slice(5).trim()); }catch(e){ continue; }
-        if(ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta"){ text += ev.delta.text; onText && onText({text}); }
-        else if(ev.type === "error"){ throw {code:"api_error", message:(ev.error && ev.error.message) || ""}; }
-      }
-    }
-  }catch(e){ if(e && e.name === "AbortError") throw {code:"cancelled", text}; throw e; }
+  const text = await readSse(provider, res.body, onText);
   if(!text.trim()) throw {code:"empty_completion"};
   return text;
 }
@@ -784,6 +885,7 @@ function errMsg(e){
     empty_completion:"這次沒有產生內容，再按一次試試。",
     invalid_json:"格式解析失敗，再按一次試試。",
     bad_key:"API 金鑰無效。到「設定」檢查金鑰。",
+    no_credit:"OpenRouter 額度不足，請到 openrouter.ai 儲值。",
     network:"連不上 AI，檢查網路後再試。",
     no_engine:"還沒連上 AI。到「設定」完成連線後再試。"
   };
@@ -846,10 +948,15 @@ const LENGTH = {
 };
 const POLITE = "- Structure: (1) one short, sincere polite opening that thanks the asker or acknowledges the question (vary it, e.g. \"Thank you for the question.\", \"Thanks, that's a great point.\", \"Thank you for raising this.\"; in Chinese e.g. 謝謝您的提問。), (2) the core answer, (3) one short polite closing (vary it, e.g. \"I hope that answers your question.\", \"Happy to discuss more after the session.\", \"Thank you again.\"; in Chinese e.g. 希望有回答到您的問題，謝謝。). Keep the opening and closing to a few words each so the core answer gets most of the time; no over-the-top praise.\n";
 function translatePrompt(raw){
-  const topic = (T().title ? "Talk title: " + T().title + "\n" : "") + (T().docs[0] ? "Paper opening: " + T().docs[0].text.slice(0, 700) : "");
+  const topic = [
+    T().title ? "Talk title: " + T().title : "",
+    T().notes ? "Presenter notes: " + T().notes.slice(0, 400) : "",
+    T().docs[0] ? "Paper opening: " + T().docs[0].text.slice(0, 2000) : ""
+  ].filter(Boolean).join("\n");
   return "An audience member is asking a question during the Q&A after an academic conference talk. Below is the question so far, usually a live speech-recognition transcript in " + (LANG_NAME[S().audLang] || "English") + ", which may contain recognition errors or be unfinished.\n\n" +
     (topic ? "Context for fixing technical terms:\n" + topic + "\n\n" : "") +
     "Transcript:\n\"\"\"\n" + raw + "\n\"\"\"\n\n" +
+    (topic ? "Note: Speech recognition may mishear proper nouns (model names, datasets, method names, author names). Please correct them using the terminology in the paper context above before translating; if a term was clearly corrected from the transcript, reflect the paper's spelling/wording in the Traditional Chinese translation as well.\n\n" : "") +
     "Output exactly these three sections, each marker on its own line, nothing before the first marker:\n[CLEAN]\nthe question as the speaker most likely meant it, in its original language, with recognition errors fixed\n[ZH]\na natural Traditional Chinese (Taiwan) translation\n[INTENT]\none short line in Traditional Chinese naming what they really want to know (e.g. 質疑樣本數是否足夠)";
 }
 function rehearsed(t){
@@ -871,7 +978,7 @@ function answerPrompt(item, mod){
     "<paper_materials>\n" + (ctx || "(no materials uploaded)") + "\n</paper_materials>\n" +
     (prev ? "<earlier_questions>\n" + prev + "\n</earlier_questions>\n" : "") +
     "\nAudience question (speech-recognition transcript, may contain errors):\n\"\"\"\n" + item.raw + "\n\"\"\"\n\n" +
-    "Guidelines:\n- Work out the intended question even if the transcript has recognition errors; use the paper's own terminology.\n" +
+    "Guidelines:\n- Work out the intended question even if the transcript has recognition errors: speech recognition may mishear proper nouns (model names, datasets, method names, author names), so correct them against the paper materials and use the paper's own terminology in both the answer and its Traditional Chinese translation.\n" +
     "- Ground every claim in the materials and presenter notes. If they do not cover the question, answer gracefully and honestly (e.g. acknowledge it as a limitation or future work). Never invent results, numbers or citations.\n" +
     "- Spoken, natural, confident first-person plural (\"we\"). Length: " + len + ".\n" +
     POLITE +
@@ -1263,11 +1370,36 @@ function bindSettings(){
   ["audLang", "replyLang", "length", "speed"].forEach(k => { const el = $("#" + k); el.value = S()[k]; el.onchange = () => { S()[k] = el.value; setMic(); save(); }; });
   $("#skipRefs").checked = S().skipRefs !== false; $("#skipRefs").onchange = e => { S().skipRefs = e.target.checked; save(); };
   $("#autoTranslate").checked = !!S().autoTranslate; $("#autoTranslate").onchange = e => { S().autoTranslate = e.target.checked; save(); };
-  $("#apiKey").value = state.apiKey; $("#rememberKey").checked = state.rememberKey;
-  $("#apiKey").oninput = e => { state.apiKey = e.target.value.trim(); if(engine.mode !== "claude" && engine.mode !== "pending"){ engine.mode = state.apiKey ? "api" : "none"; renderStatus(); renderConn(); if(state.apiKey) status(""); } saveLocal(); };
+  renderProvider();
+  $("#apiKey").value = curKey(); $("#rememberKey").checked = state.rememberKey;
+  $("#modelQuick").value = S().modelQuick; $("#modelQuality").value = S().modelQuality;
+  $("#provider").onchange = e => {
+    const oldP = prov(), newP = e.target.value === "anthropic" ? "anthropic" : "openrouter";
+    if(oldP === newP) return;
+    S().provider = newP;
+    const oldDef = MODELS[oldP], newDef = MODELS[newP];
+    let warn = false;
+    const mq = $("#modelQuick").value.trim();
+    if(!mq || S().modelQuick === oldDef.quick){ S().modelQuick = newDef.quick; $("#modelQuick").value = newDef.quick; }
+    else if(S().modelQuick !== newDef.quick){ warn = true; }
+    const mQ = $("#modelQuality").value.trim();
+    if(!mQ || S().modelQuality === oldDef.quality){ S().modelQuality = newDef.quality; $("#modelQuality").value = newDef.quality; }
+    else if(S().modelQuality !== newDef.quality){ warn = true; }
+    $("#modelWarn").hidden = !warn;
+    $("#apiKey").value = curKey();
+    $("#testResult").textContent = "";
+    if(engine.mode !== "claude" && engine.mode !== "pending"){ engine.mode = curKey() ? "api" : "none"; renderStatus(); renderConn(); if(curKey()) status(""); }
+    else renderProvider();
+    saveLocal();
+  };
+  $("#apiKey").oninput = e => {
+    state.apiKeys[prov()] = e.target.value.trim();
+    if(engine.mode !== "claude" && engine.mode !== "pending"){ engine.mode = curKey() ? "api" : "none"; renderStatus(); renderConn(); if(curKey()) status(""); }
+    saveLocal();
+  };
   $("#rememberKey").onchange = e => { state.rememberKey = e.target.checked; saveLocal(); };
-  $("#modelQuick").value = S().modelQuick; $("#modelQuick").oninput = e => { S().modelQuick = e.target.value.trim() || DEF.modelQuick; saveLocal(); };
-  $("#modelQuality").value = S().modelQuality; $("#modelQuality").oninput = e => { S().modelQuality = e.target.value.trim() || DEF.modelQuality; saveLocal(); };
+  $("#modelQuick").oninput = e => { S().modelQuick = e.target.value.trim() || MODELS[prov()].quick; $("#modelWarn").hidden = true; saveLocal(); };
+  $("#modelQuality").oninput = e => { S().modelQuality = e.target.value.trim() || MODELS[prov()].quality; $("#modelWarn").hidden = true; saveLocal(); };
 }
 function bindTalkFields(){
   const t = T();
@@ -1359,7 +1491,7 @@ function bind(){
   };
   $("#testBtn").onclick = async () => {
     const r = $("#testResult"); r.className = "muted"; r.textContent = "測試中…";
-    if(!(await needEngine())){ r.textContent = NO_ENGINE_MSG[engine.why] || "請先輸入 API 金鑰。"; return; }
+    if(!(await needEngine())){ r.textContent = NO_ENGINE_MSG[engine.why] || "請先選擇 AI 供應商並輸入金鑰。"; return; }
     try{ await ask("Reply with exactly: OK", {tier:"quick"}); r.className = "ok-text"; r.textContent = "連線正常，可以上台了。"; }
     catch(e){ r.textContent = errMsg(e); }
   };
