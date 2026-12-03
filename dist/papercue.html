@@ -843,34 +843,35 @@ function renderConn(){
   renderProvider();
 }
 // ---- BEGIN sse-parse ----
-function buildRequest(provider, key, model, prompt, origin){
+function buildRequest(provider, key, model, prompt, origin, maxTokens){
+  const mt = maxTokens || 4000;
   if(provider === "openrouter"){
     const headers = { "Content-Type":"application/json", "Authorization":"Bearer " + key, "X-Title":"PaperCue" };
     if(origin) headers["HTTP-Referer"] = origin;
     return {
       url: "https://openrouter.ai/api/v1/chat/completions",
       headers,
-      body: { model, max_tokens:4000, stream:true, messages:[{role:"user", content:prompt}] }
+      body: { model, max_tokens:mt, stream:true, messages:[{role:"user", content:prompt}] }
     };
   }
   if(provider === "openai"){
     return {
       url: "https://api.openai.com/v1/chat/completions",
       headers: { "Content-Type":"application/json", "Authorization":"Bearer " + key },
-      body: { model, stream:true, max_completion_tokens:4000, messages:[{role:"user", content:prompt}] }
+      body: { model, stream:true, max_completion_tokens:mt, messages:[{role:"user", content:prompt}] }
     };
   }
   if(provider === "gemini"){
     return {
       url: "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":streamGenerateContent?alt=sse",
       headers: { "Content-Type":"application/json", "x-goog-api-key":key },
-      body: { contents:[{role:"user", parts:[{text:prompt}]}], generationConfig:{ maxOutputTokens:8000 } }
+      body: { contents:[{role:"user", parts:[{text:prompt}]}], generationConfig:{ maxOutputTokens:mt } }
     };
   }
   return {
     url: "https://api.anthropic.com/v1/messages",
     headers: { "content-type":"application/json", "x-api-key":key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
-    body: { model, max_tokens:2000, stream:true, messages:[{role:"user", content:prompt}] }
+    body: { model, max_tokens:mt, stream:true, messages:[{role:"user", content:prompt}] }
   };
 }
 function extractErrorObj(body){
@@ -916,8 +917,11 @@ function parseSseLine(provider, line){
   if(!ev || typeof ev !== "object") return {};
   if(provider === "openrouter" || provider === "openai"){
     if(ev.error) return { error: (typeof ev.error === "string" ? ev.error : ev.error.message) || "" };
-    const c = ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
-    return typeof c === "string" && c ? { text:c } : {};
+    const ch = ev.choices && ev.choices[0];
+    const c = ch && ch.delta && ch.delta.content;
+    const r = typeof c === "string" && c ? { text:c } : {};
+    if(ch && ch.finish_reason === "length") r.truncated = true;
+    return r;
   }
   if(provider === "gemini"){
     if(ev.error) return { error: (typeof ev.error === "string" ? ev.error : ev.error.message) || "" };
@@ -925,12 +929,15 @@ function parseSseLine(provider, line){
       return { error: "內容被 Gemini 安全機制擋下（" + ev.promptFeedback.blockReason + "）" };
     }
     const parts = ev.candidates && ev.candidates[0] && ev.candidates[0].content && ev.candidates[0].content.parts;
-    if(!Array.isArray(parts)) return {};
+    const cut = !!(ev.candidates && ev.candidates[0] && ev.candidates[0].finishReason === "MAX_TOKENS");
+    if(!Array.isArray(parts)) return cut ? { truncated:true } : {};
     let text = "";
     for(const p of parts){
       if(p && p.thought !== true && typeof p.text === "string") text += p.text;
     }
-    return text ? { text } : {};
+    const r = text ? { text } : {};
+    if(cut) r.truncated = true;
+    return r;
   }
   if(ev.type === "content_block_delta" && ev.delta && ev.delta.type === "text_delta"){
     return typeof ev.delta.text === "string" && ev.delta.text ? { text:ev.delta.text } : {};
@@ -938,14 +945,16 @@ function parseSseLine(provider, line){
   if(ev.type === "error"){
     return { error: (ev.error && ev.error.message) || "" };
   }
+  if(ev.type === "message_delta" && ev.delta && ev.delta.stop_reason === "max_tokens") return { truncated:true };
   return {};
 }
-async function readSse(provider, body, onText){
+async function readSse(provider, body, onText, meta){
   const reader = body.getReader(), dec = new TextDecoder();
   let buf = "", text = "", finished = false;
   const feed = line => {
     const r = parseSseLine(provider, line);
     if("error" in r) throw { code:"api_error", message:r.error };
+    if(r.truncated && meta) meta.truncated = true;
     if(r.done){ finished = true; return; }
     if(r.text){ text += r.text; onText && onText({ text }); }
   };
@@ -973,10 +982,11 @@ async function readSse(provider, body, onText){
   return text;
 }
 // ---- END sse-parse ----
+let lastTruncated = false;
 async function apiStream(prompt, tier, onText, signal){
   const provider = prov(), key = curKey();
   const model = tier === "quick" ? S().modelQuick : S().modelQuality;
-  const req = buildRequest(provider, key, model, prompt, location.origin);
+  const req = buildRequest(provider, key, model, prompt, location.origin, tier === "quick" ? 4000 : 16000);
   let res;
   try{
     res = await fetch(req.url, { method:"POST", signal, headers:req.headers, body:JSON.stringify(req.body) });
@@ -985,8 +995,10 @@ async function apiStream(prompt, tier, onText, signal){
     let body = null; try{ body = await res.json(); }catch(e){}
     throw { code: httpErrorCode(provider, res.status, body), message: extractErrorMessage(body) };
   }
-  const text = await readSse(provider, res.body, onText);
-  if(!text.trim()) throw {code:"empty_completion"};
+  const meta = { truncated:false };
+  const text = await readSse(provider, res.body, onText, meta);
+  lastTruncated = meta.truncated;
+  if(!text.trim()) throw {code: meta.truncated ? "truncated" : "empty_completion"};
   return text;
 }
 async function ask(prompt, {tier="quick", onText, signal} = {}){
@@ -996,11 +1008,13 @@ async function ask(prompt, {tier="quick", onText, signal} = {}){
 }
 async function askJson(prompt, tier){
   if(engine.mode === "claude") return engine.sample.json(prompt, {modelTier:tier});
+  lastTruncated = false;
   const text = await ask(prompt, {tier});
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fence ? fence[1] : text;
-  const a = body.search(/[\[{]/), b = Math.max(body.lastIndexOf("]"), body.lastIndexOf("}"));
-  try{ return JSON.parse(body.slice(a, b + 1)); }catch(e){ throw {code:"invalid_json"}; }
+  const arrAt = body.search(/\[\s*\{/);
+  const a = arrAt >= 0 ? arrAt : body.search(/[\[{]/), b = Math.max(body.lastIndexOf("]"), body.lastIndexOf("}"));
+  try{ return JSON.parse(body.slice(a, b + 1)); }catch(e){ throw {code: lastTruncated ? "truncated" : "invalid_json"}; }
 }
 function errMsg(e){
   const m = {
@@ -1011,7 +1025,8 @@ function errMsg(e){
     prompt_too_large:"資料太長。到「會前準備」移除部分檔案再試。",
     refused:"AI 沒有回應這個內容，換個說法再試。",
     empty_completion:"這次沒有產生內容，再按一次試試。",
-    invalid_json:"格式解析失敗，再按一次試試。",
+    invalid_json:"格式解析失敗，再按一次試試。若一直失敗，可到「設定 › 進階」換一個品質優先模型。",
+    truncated:"AI 的回覆太長被截斷了。可到「設定 › 進階」換一個品質優先模型，或移除部分論文檔案後再試。",
     bad_key:"API 金鑰無效。到「設定」檢查金鑰。",
     no_credit:PROVIDERS[prov()].name + " 額度不足，請到該平台儲值。",
     network:"連不上 AI，檢查網路後再試。",

@@ -244,7 +244,7 @@ await test("buildRequest: gemini (key in header, not URL; model name encoded)", 
   assert.equal(r.headers["x-goog-api-key"], key);
   assert.deepEqual(r.body, {
     contents: [{ role: "user", parts: [{ text: "hello" }] }],
-    generationConfig: { maxOutputTokens: 8000 }
+    generationConfig: { maxOutputTokens: 4000 }
   });
 
   const encoded = buildRequest("gemini", key, "custom/model name?v=1", "hi");
@@ -264,7 +264,7 @@ await test("buildRequest: anthropic", () => {
   assert.equal(r.headers["anthropic-dangerous-direct-browser-access"], "true");
   assert.deepEqual(r.body, {
     model: "claude-haiku-5-5",
-    max_tokens: 2000,
+    max_tokens: 4000,
     stream: true,
     messages: [{ role: "user", content: "hello" }]
   });
@@ -363,6 +363,33 @@ await test("gemini: promptFeedback.blockReason throws api_error in readSse", asy
     () => readSse("gemini", body),
     (err) => err && err.code === "api_error" && err.message === "內容被 Gemini 安全機制擋下（SAFETY）"
   );
+});
+
+
+// truncation detection & max token override
+await test("buildRequest: maxTokens override applies to all providers", () => {
+  assert.equal(buildRequest("anthropic", "k", "m", "p", "", 16000).body.max_tokens, 16000);
+  assert.equal(buildRequest("openrouter", "k", "m", "p", "", 16000).body.max_tokens, 16000);
+  assert.equal(buildRequest("openai", "k", "m", "p", "", 16000).body.max_completion_tokens, 16000);
+  assert.equal(buildRequest("gemini", "k", "m", "p", "", 16000).body.generationConfig.maxOutputTokens, 16000);
+});
+await test("parseSseLine: truncation flags", () => {
+  assert.deepEqual(parseSseLine("anthropic", 'data: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}'), { truncated: true });
+  assert.deepEqual(parseSseLine("anthropic", 'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}'), {});
+  assert.deepEqual(parseSseLine("openai", 'data: {"choices":[{"delta":{"content":"x"},"finish_reason":"length"}]}'), { text: "x", truncated: true });
+  assert.deepEqual(parseSseLine("openrouter", 'data: {"choices":[{"delta":{},"finish_reason":"length"}]}'), { truncated: true });
+  assert.deepEqual(parseSseLine("gemini", 'data: {"candidates":[{"content":{"parts":[{"text":"y"}]},"finishReason":"MAX_TOKENS"}]}'), { text: "y", truncated: true });
+  assert.deepEqual(parseSseLine("gemini", 'data: {"candidates":[{"content":{"parts":[{"text":"y"}]},"finishReason":"STOP"}]}'), { text: "y" });
+});
+await test("readSse: sets meta.truncated", async () => {
+  const lines = 'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"[{\\"q\\":"}}\n' +
+    'data: {"type":"message_delta","delta":{"stop_reason":"max_tokens"}}\n';
+  const enc = new TextEncoder().encode(lines);
+  const body = new ReadableStream({ start(c){ c.enqueue(enc); c.close(); } });
+  const meta = { truncated: false };
+  const text = await readSse("anthropic", body, null, meta);
+  assert.equal(text, '[{"q":');
+  assert.equal(meta.truncated, true);
 });
 
 console.log(`\nAll ${passed} tests passed.`);
