@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PaperCue">
+<meta name="theme-color" content="#184F41">
+<title>PaperCue</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<main class="main">
+  <div class="topline">
+    <div class="brand">
+      <div class="logo">Paper<span>Cue</span><small>研究者的會議小抄</small></div>
+      <span class="eyebrow">LISTEN · UNDERSTAND · RESPOND</span>
+    </div>
+    <button class="chip" id="statusPill" type="button" title="連線設定"><i></i><span id="statusText">連線中…</span></button>
+  </div>
+  <div class="talkbar">
+    <div class="row between"><label class="label" for="talkSelect">目前報告</label><span class="muted" id="talkCount"></span></div>
+    <div class="talk-row">
+      <select id="talkSelect"></select>
+      <button class="btn small" id="addTalk" type="button">＋ 新增報告</button>
+    </div>
+  </div>
+  <div class="page">
+      <details class="card" id="prep" style="order:2">
+        <summary>
+          <div class="label">會前準備與演練</div>
+          <h2>論文、備忘與預測提問</h2>
+          <span class="muted" id="prepSummary"></span>
+        </summary>
+        <div class="stack" style="margin-top:12px">
+          <label class="f">報告題目
+            <input type="text" id="talkTitle" placeholder="例：Cross-site Generalization of ...">
+          </label>
+          <div class="two">
+            <label class="f">會議／場次<input type="text" id="venue" placeholder="例：ACL 2026 · Session 4B"></label>
+            <label class="f">報告日期<input type="date" id="talkDate"></label>
+          </div>
+          <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇或拖放檔案">
+            <b>選擇或拖放論文檔案</b>
+            <span class="muted">PDF、Word、TXT、Markdown，可放多份</span>
+            <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.markdown,.tex" hidden>
+          </div>
+          <label class="check" style="margin-top:0"><input type="checkbox" id="skipRefs"> 匯入時自動略過參考文獻（省用量，附錄會保留）</label>
+          <div class="muted" id="importStatus" hidden></div>
+          <div id="docs"></div>
+          <div class="sync" id="syncLine"><i></i><span></span></div>
+          <details class="fold">
+            <summary><span class="fold-title">貼上文字</span><span class="muted">摘要、講稿、補充實驗</span></summary>
+            <div class="stack" style="margin-top:8px">
+              <input type="text" id="pasteName" aria-label="資料名稱" placeholder="名稱，例：講稿">
+              <textarea id="pasteText" rows="5" aria-label="貼上的文字"></textarea>
+              <div><button class="btn small" id="pasteAdd" type="button">加入資料</button></div>
+            </div>
+          </details>
+          <details class="fold">
+            <summary><span class="fold-title">給 AI 的備忘</span><span class="muted" id="notesSum"></span></summary>
+            <div class="stack" style="margin-top:8px">
+              <textarea id="notes" rows="3" aria-label="給 AI 的備忘" placeholder="例：樣本數 n=128；不要提還沒發表的實驗"></textarea>
+              <span class="muted">重點數字、想強調的貢獻、不想談的內容。每次回答都會參考。</span>
+            </div>
+          </details>
+          <div class="practice">
+            <div class="row between">
+              <div>
+                <div class="fold-title">演練：可能被問的問題</div>
+                <div class="muted">根據這場的論文預測 6 個提問，每題附回答方向、要點頁碼、參考回答與要避免的說法。點題目展開。</div>
+              </div>
+              <button class="btn small" id="predictBtn" type="button">產生預測提問</button>
+            </div>
+            <div id="predList"></div>
+          </div>
+          <div class="del-row"><button class="btn small danger" id="delTalk" type="button">刪除這場報告</button></div>
+        </div>
+      </details>
+
+    <div class="flow">
+      <section class="card" id="qCard">
+        <div class="card-head">
+          <h2 class="step" id="qTitle"><span class="num">1</span>對方問了什麼？</h2>
+          <div class="row" style="gap:6px"><span class="muted tnum" id="timer"></span><span class="chip" id="micState">尚未收音</span></div>
+        </div>
+        <div class="row" id="micRow" style="margin-bottom:10px">
+          <button class="btn primary" id="listen" type="button">● 開始聽英文</button>
+          <button class="btn" id="stop" type="button" disabled>停止收音</button>
+        </div>
+        <div class="composer">
+          <textarea id="question" rows="3" enterkeyhint="send" aria-labelledby="qTitle" placeholder="點這裡，用鍵盤麥克風聽寫或直接輸入"></textarea>
+          <button class="send" id="sendBtn" type="button" aria-label="根據論文回答">回答<span aria-hidden="true">↗</span></button>
+        </div>
+        <div id="interim" aria-live="polite"></div>
+        <div id="status" role="status"></div>
+      </section>
+
+      <section class="card" id="zhCard">
+        <div class="card-head">
+          <h2 class="step"><span class="num">2</span>中文理解</h2>
+          <div class="row" style="gap:6px"><span class="muted tnum" id="zhMeta"></span><span class="tag" id="zhTag">示範</span></div>
+        </div>
+        <p class="intent" id="intent"></p>
+        <div id="zh" class="translation" aria-live="polite"></div>
+        <p class="q-orig" id="qOrigWrap"><span class="mini">原文</span><span id="qOrig"></span></p>
+        <div class="err" id="qErr" hidden></div>
+        <button class="btn small" id="retryT" type="button" style="margin-top:8px" hidden>重試翻譯</button>
+      </section>
+
+      <section class="card" id="aCard">
+        <div class="card-head">
+          <h2 class="step"><span class="num">3</span>回答草稿</h2>
+          <div class="row" style="gap:6px">
+            <span class="fs"><button id="fsDown" type="button" aria-label="字體縮小" title="字體縮小">A−</button><button id="fsUp" type="button" aria-label="字體放大" title="字體放大">A+</button></span>
+            <button class="btn small" id="copy" type="button">複製</button>
+            <button class="btn small" id="stopA" type="button" hidden>停止</button>
+          </div>
+        </div>
+        <p class="atag" id="answerTag"></p>
+        <div id="answer" class="answer" aria-live="polite"></div>
+        <div class="zh-block" id="answerZhWrap">
+          <span class="mini">中文對照</span>
+          <div id="answerZh" class="answer-zh"></div>
+        </div>
+        <details class="evid" id="evidWrap">
+          <summary>論文依據與注意事項<span class="muted" id="evidCount"></span></summary>
+          <ul id="evidence" class="source"></ul>
+        </details>
+        <div class="err" id="aErr" hidden></div>
+        <div class="refine-chips" role="group" aria-label="調整回答">
+          <button class="btn small" id="reShort" type="button">更簡短</button>
+          <button class="btn small" id="reLong" type="button">更詳細</button>
+          <button class="btn small" id="reAgain" type="button">換個說法</button>
+          <button class="btn small" id="hintToggle" type="button" aria-expanded="false">依提示調整</button>
+        </div>
+        <div class="refine-hint" id="hintRow" hidden>
+          <input type="text" id="hintInput" aria-label="給 AI 的調整提示" placeholder="例：強調我們有做消融實驗">
+          <button class="btn small primary" id="reHint" type="button">重擬</button>
+        </div>
+      </section>
+
+      <section class="card" id="histCard">
+        <div class="card-head">
+          <h2 class="step plain">本場問答紀錄</h2>
+          <div class="row" style="gap:6px"><button class="btn small" id="exportBtn" type="button">匯出</button><button class="btn small" id="clearHist" type="button">清除</button></div>
+        </div>
+        <div id="history"></div>
+      </section>
+
+      <div class="actions">
+        <button class="btn" id="newQ" type="button">新問題</button>
+        <button class="btn secondary grow" id="translate" type="button">翻成中文</button>
+        <button class="btn primary grow" id="respond" type="button">根據論文回答 ↗</button>
+      </div>
+    </div>
+    </div>
+      <details class="card more" id="settingsCard">
+        <summary><div class="label">設定</div><h2>現場設定與連線</h2></summary>
+        <div class="stack" style="margin-top:12px">
+          <label class="f">觀眾使用的語言
+            <select id="audLang">
+              <option value="en-US">English</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option>
+              <option value="zh-TW">中文</option><option value="de-DE">Deutsch</option><option value="fr-FR">Français</option><option value="es-ES">Español</option>
+            </select>
+          </label>
+          <label class="f">回答語言
+            <select id="replyLang"><option value="same">跟提問相同</option><option value="en">English</option><option value="zh">繁體中文</option><option value="ja">日本語</option></select>
+          </label>
+          <label class="f">回答長度
+            <select id="length"><option value="short">30 秒內（建議）</option><option value="standard">約 60 秒</option><option value="long">約 90 秒</option></select>
+          </label>
+          <label class="f">速度與品質
+            <select id="speed"><option value="quick">速度優先（數秒內出現）</option><option value="default">品質優先（較慢）</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="autoTranslate"> 邊聽邊自動翻譯（停頓時更新中文）</label>
+          <div class="divider" style="margin:4px 0"></div>
+          <div id="connClaude" hidden>
+            <p class="muted" style="margin:0">在 claude.ai 中開啟，會用你的 Claude 帳號產生翻譯與回答，不需要金鑰。第一次使用會跳出授權視窗，<b>上台前先按一次「測試連線」</b>。</p>
+          </div>
+          <p id="connWhy" class="muted" style="margin:0;color:var(--ink);background:var(--live-soft);padding:10px 12px;border-radius:10px" hidden></p>
+          <div id="connApi" class="stack" hidden>
+            <p class="muted" style="margin:0">需要你自己的 Anthropic API 金鑰（在 console.anthropic.com 建立，用量依 API 計費）。金鑰只存在這台裝置的瀏覽器，直接送到 Anthropic，不會上傳到其他地方。</p>
+            <label class="f">API 金鑰<input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off"></label>
+            <label class="check"><input type="checkbox" id="rememberKey"> 記住金鑰</label>
+            <details><summary class="muted" style="cursor:pointer">進階：指定模型</summary>
+              <div class="stack" style="margin-top:8px">
+                <label class="f">速度優先模型<input type="text" id="modelQuick"></label>
+                <label class="f">品質優先模型<input type="text" id="modelQuality"></label>
+              </div>
+            </details>
+          </div>
+          <div class="row"><button class="btn small" id="testBtn" type="button">測試連線</button><span id="testResult" class="muted"></span></div>
+        </div>
+      </details>
+
+      <details class="card more" id="phoneCard">
+        <summary><div class="label">手機</div><h2>只帶手機上台</h2></summary>
+        <div class="stack" style="margin-top:10px;gap:8px">
+          <div class="only-claude stack" style="gap:8px">
+            <div class="subhead">claude.ai 版（這一頁）</div>
+            <p class="muted" style="margin:0">不需要金鑰。在電腦把每場報告的論文先匯入，手機用同一個 Claude 帳號打開這頁就會同步。上台前在最上方切到該場報告，收音用手機鍵盤的聽寫。</p>
+          </div>
+          <div class="only-web stack" style="gap:8px">
+            <div class="subhead">網站版（這一頁）</div>
+            <p class="muted" style="margin:0">用 Safari（iPhone）或 Chrome（Android）打開，按「開始聽英文」就能直接收音。論文和紀錄存在這台裝置的瀏覽器，不會跨裝置同步，所以請在上台要用的那支手機上匯入論文。</p>
+            <div class="subhead">加到主畫面</div>
+            <ol class="steps">
+              <li>iPhone：Safari 分享按鈕 › 加入主畫面</li>
+              <li>Android：Chrome 右上角 ⋮ › 加到主畫面</li>
+            </ol>
+            <div class="subhead">收不到音時，改用鍵盤聽寫</div>
+          </div>
+          <div class="subhead">iPhone 聽寫</div>
+          <ol class="steps">
+            <li>設定 › 一般 › 鍵盤：開啟「啟用聽寫」，並新增 English 鍵盤</li>
+            <li>現場點輸入框，按地球鍵切到 English，再按鍵盤上的麥克風</li>
+          </ol>
+          <div class="subhead">Android（Gboard）聽寫</div>
+          <ol class="steps">
+            <li>Gboard 設定 › 語音輸入：加入 English</li>
+            <li>現場點輸入框，按鍵盤上的麥克風</li>
+          </ol>
+          <div class="subhead">上台前檢查</div>
+          <ol class="steps">
+            <li>最上方「目前報告」切到這一場，確認論文已出現在「會前準備」</li>
+            <li class="only-claude">按「測試連線」，完成第一次授權</li>
+            <li class="only-web">確認已貼上 API 金鑰，按「測試連線」</li>
+            <li>用一個英文問題完整試跑一次</li>
+            <li>螢幕自動鎖定調長，開啟勿擾模式</li>
+            <li>現場 Wi‑Fi 不穩就改用行動數據</li>
+          </ol>
+        </div>
+      </details>
+  </div>
+  <footer>PaperCue · AI 草稿可能出錯，請核對論文與研究結果再回答。</footer>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+
+</body></html>
