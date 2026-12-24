@@ -254,6 +254,7 @@ body.mode-claude .only-web, body.mode-web .only-claude{display:none!important}
     <div class="talk-row">
       <select id="talkSelect"></select>
       <button class="btn small" id="addTalk" type="button">＋ 新增報告</button>
+      <button class="btn small danger" id="delTalkTop" type="button" title="刪除目前這場報告">刪除</button>
     </div>
   </div>
   <div class="page">
@@ -1389,13 +1390,24 @@ function addTalk(){
 }
 function deleteTalk(){
   const t = T();
+  if(!t) return;
+  const label = t.title || "未命名報告";
+  if(listening) stopMic();
+  clearTimeout(autoT);
+  (t.history || []).forEach(h => {
+    const c = ctls.get(h.id);
+    if(c){ c.a && c.a.abort(); c.t && c.t.abort(); ctls.delete(h.id); }
+  });
   syncRemoveTalk(t);
-  t.docs.forEach(d => chunkCache.delete(d.id));
-  state.talks = state.talks.filter(x => x !== t);
+  (t.docs || []).forEach(d => chunkCache.delete(d.id));
+  state.talks = state.talks.filter(x => x.id !== t.id);
   if(!state.talks.length) state.talks.push(newTalk());
-  state.activeId = state.talks[0].id; cur = null; viewing = null; qaStart = null; q().value = "";
+  const sorted = [...state.talks].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.created - a.created);
+  state.activeId = sorted[0].id;
+  cur = null; viewing = null; qaStart = null;
+  q().value = ""; grow(); $("#interim").textContent = "";
   save(); refreshTalk(true);
-  toast("已刪除報告");
+  toast("已刪除「" + label + "」");
 }
 function exportMd(){
   const t = T(), items = t.history.filter(h => h.raw).slice().reverse();
@@ -2423,12 +2435,38 @@ function bind(){
   $("#talkSelect").onchange = e => switchTalk(e.target.value);
   $("#addTalk").onclick = addTalk;
   $("#exportBtn").onclick = exportRecord;
-  let delArmed = false, delT;
-  $("#delTalk").onclick = () => {
-    const b = $("#delTalk");
-    if(!delArmed){ delArmed = true; b.textContent = "確定刪除「" + (T().title || "未命名報告") + "」與它的所有資料？"; delT = setTimeout(() => { delArmed = false; b.textContent = "刪除這場報告"; }, 4000); return; }
-    clearTimeout(delT); delArmed = false; b.textContent = "刪除這場報告"; deleteTalk();
+  let delArmedId = null, delT;
+  const resetDelArm = () => {
+    clearTimeout(delT); delArmedId = null;
+    $("#delTalk").textContent = "刪除這場報告";
+    $("#delTalk").classList.remove("live");
+    if($("#delTalkTop")){ $("#delTalkTop").textContent = "刪除"; $("#delTalkTop").classList.remove("live"); }
   };
+  const confirmDeleteTalk = btn => {
+    const t = T();
+    if(!t) return;
+    const name = t.title || "未命名報告";
+    if(!IN_VIEWER && typeof window.confirm === "function"){
+      if(window.confirm("確定要刪除「" + name + "」與它的所有論文、預測提問與問答紀錄嗎？")){
+        resetDelArm();
+        deleteTalk();
+      }
+      return;
+    }
+    if(delArmedId !== t.id){
+      resetDelArm();
+      delArmedId = t.id;
+      btn.textContent = "再按一次確認刪除";
+      btn.classList.add("live");
+      toast("再按一次即可刪除「" + name + "」");
+      delT = setTimeout(resetDelArm, 8000);
+      return;
+    }
+    resetDelArm();
+    deleteTalk();
+  };
+  $("#delTalk").onclick = () => confirmDeleteTalk($("#delTalk"));
+  if($("#delTalkTop")) $("#delTalkTop").onclick = () => confirmDeleteTalk($("#delTalkTop"));
   $("#testBtn").onclick = async () => {
     const r = $("#testResult"); r.className = "muted"; r.textContent = "測試中…";
     if(!(await needEngine())){ r.textContent = NO_ENGINE_MSG[engine.why] || "請先選擇 AI 供應商並輸入金鑰。"; return; }

@@ -647,7 +647,6 @@ function renderCourses(){
   });
   sel.value = C().id;
   $("#courseCount").textContent = state.courses.length + " 門課程";
-  $("#delCourse").disabled = state.courses.length <= 1;
 }
 
 function renderDocs(){
@@ -855,13 +854,22 @@ function bind(){
     $("#prepCard").open = true;
     $("#courseTitle").focus();
   };
-  $("#delCourse").onclick = () => {
-    if(state.courses.length <= 1) return;
+  const confirmDeleteCourse = () => {
+    const c = C();
+    if(!c) return;
+    const name = c.title.trim() || "未命名課程";
+    if(typeof window.confirm === "function" && !window.confirm("確定要刪除「" + name + "」與它的所有講義和字幕紀錄嗎？")) return;
     if(recording) stopLecture();
-    state.courses = state.courses.filter(c => c.id !== C().id);
+    state.courses = state.courses.filter(x => x.id !== c.id);
+    if(!state.courses.length) state.courses.push(newCourse());
     state.activeId = state.courses[0].id;
+    retryWavMap.clear();
+    $("#timer").textContent = "00:00";
     saveEmi(); renderCourses(); bindCourseFields();
+    toast("已刪除「" + name + "」");
   };
+  $("#delCourse").onclick = confirmDeleteCourse;
+  if($("#delCourseTop")) $("#delCourseTop").onclick = confirmDeleteCourse;
 
   $("#courseTitle").oninput = e => { C().title = e.target.value; renderCourses(); saveEmi(); };
   $("#instructor").oninput = e => { C().instructor = e.target.value; saveEmi(); };
