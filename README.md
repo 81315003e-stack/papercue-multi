@@ -2,7 +2,10 @@
 
 > 本版本改自原作者：zihyan97 的 PaperCue，新增 OpenRouter、OpenAI 與 Google Gemini 直連支援（連同原本的 Anthropic 共四家供應商）。
 
-研討會 Q&A 即時翻譯與擬答助手。事先匯入論文，現場用手機聽取觀眾提問，即時翻成中文，並擬出 30 秒內、附論文頁碼依據的回答。
+研討會 Q&A 即時翻譯與擬答助手，並內建獨立的 **EMI 聽課雙語字幕版**，兩個版本共用同一組瀏覽器 API 金鑰：
+
+- **🎙️ 研討會即時版（`index.html`）**：事先匯入論文，現場透過外接麥克風＋ **Gemini Live 超低延遲串流（1–2 秒雙語）** 或瀏覽器語音辨識收聽提問，即時翻成中文並擬出 30 秒內、附論文頁碼依據的回答。
+- **🎓 EMI 聽課版（`emi.html`）**：專為 1–3 小時英文授課設計，支援**外接麥克風選擇＋即時音量條**、**VAD 智慧分段送 Gemini 音訊直翻（安靜不耗額度）**、匯入投影片／講義 PDF 自動抽取專有名詞校正翻譯、關鍵字即時搜尋，以及課後一鍵匯出 **Markdown / SRT / WebVTT**。
 
 這是原始碼包，歡迎修改成適合你自己的版本。
 
@@ -11,15 +14,20 @@
 ## 檔案結構
 
 ```
-papercue-openrouter/
-├── index.html        頁面結構（各個卡片、按鈕、表單）
-├── styles.css        外觀：配色、字體、版面
-├── app.js            功能：匯入論文、翻譯、擬答、儲存、收音
-├── build.mjs         把上面三個檔案組成單一檔案的小工具
+papercue-multi/
+├── index.html          研討會即時版（論文 Q&A ＋ Gemini Live 即時串流）
+├── emi.html            EMI 聽課版（外接麥克風 ＋ VAD 分段雙語字幕 ＋ 匯出）
+├── styles.css          共用外觀：配色、字體、版面、音量條與字幕流
+├── audio-core.js       共用音訊核心：外接麥克風、16kHz PCM/WAV、VAD、Gemini Live、SRT/VTT 匯出
+├── app.js              研討會版邏輯：匯入論文、即時翻譯、擬答、儲存
+├── emi.js              EMI 聽課版邏輯：講義專有名詞、分段聽譯、搜尋與匯出
+├── build.mjs           打包成單一檔案（dist/papercue.html 與 dist/papercue-emi.html）
 ├── test/
-│   └── sse.test.mjs  請求組裝、SSE 串流解析與錯誤碼對應測試（Node 18+）
+│   ├── sse.test.mjs    請求組裝、SSE 串流解析與錯誤碼對應測試（Node 18+）
+│   └── audio.test.mjs  音訊重取樣、WAV、VAD、Gemini Live 與 SRT/VTT 測試（Node 18+）
 ├── dist/
-│   └── papercue.html 已組好的單一檔案版本
+│   ├── papercue.html     已組好的研討會單檔版本
+│   └── papercue-emi.html 已組好的 EMI 聽課單檔版本
 └── README.md
 ```
 

@@ -28,7 +28,8 @@ const IN_VIEWER = !!(window.claude && typeof window.claude.use === "function");
 const COARSE = window.matchMedia("(pointer: coarse)").matches;
 const PHONE = () => window.matchMedia("(max-width: 899px)").matches;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const MIC_WORKS = !!SR && !IN_VIEWER;   // claude.ai frames refuse the microphone
+const HAS_GUM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+const MIC_WORKS = (!!SR || HAS_GUM) && !IN_VIEWER;   // claude.ai frames refuse the microphone
 document.body.classList.add(IN_VIEWER ? "mode-claude" : "mode-web");
 
 const MODELS = {
@@ -81,7 +82,8 @@ const isProvider = p => Object.prototype.hasOwnProperty.call(MODELS, p);
 const isAnyDefault = (tier, val) => Object.values(MODELS).some(m => m[tier] === val);
 const emptyKeys = () => ({ openrouter:"", openai:"", gemini:"", anthropic:"" });
 const DEF = { audLang:"en-US", replyLang:"same", length:"short", speed:"quick", fontSize:18, autoTranslate:true, skipRefs:true,
-  provider:"openrouter", modelQuick:MODELS.openrouter.quick, modelQuality:MODELS.openrouter.quality };
+  provider:"openrouter", modelQuick:MODELS.openrouter.quick, modelQuality:MODELS.openrouter.quality,
+  micEngine:"browser", micDeviceId:"default", geminiLiveModel:"gemini-4-live-translate" };
 let state = { talks:[], activeId:null, settings:{...DEF}, apiKeys:emptyKeys(), rememberKey:true, updatedAt:0 };
 const S = () => state.settings;
 const prov = () => (isProvider(S().provider) ? S().provider : "openrouter");
@@ -877,18 +879,132 @@ setInterval(() => {
   $("#timer").textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
 }, 1000);
 
-/* ---------------- microphone ---------------- */
-let rec = null, listening = false;
+/* ---------------- microphone (Gemini Live real-time + Browser SpeechRecognition) ---------------- */
+let rec = null, listening = false, liveMic = null, liveSess = null;
+function updateVu(rms){
+  const bar = $("#vuBar"), meter = $("#vuMeter"), txt = $("#vuText");
+  if(!bar || !meter || !txt) return;
+  const pct = Math.min(100, Math.round(rms * 380));
+  bar.style.width = pct + "%";
+  meter.classList.toggle("voice", rms >= 0.015 && rms < 0.25);
+  meter.classList.toggle("hot", rms >= 0.25);
+  txt.textContent = rms > 0.001 ? (pct + "%") : "—";
+}
+async function refreshMicDevices(requestPerm){
+  const sel = $("#micDevice");
+  if(!sel || !window.PaperCueAudio) return;
+  const devs = await window.PaperCueAudio.listAudioInputs(requestPerm);
+  const saved = S().micDeviceId || "default";
+  sel.textContent = "";
+  const defOpt = document.createElement("option");
+  defOpt.value = "default"; defOpt.textContent = "系統預設麥克風";
+  sel.appendChild(defOpt);
+  const dispOpt = document.createElement("option");
+  dispOpt.value = "__display__"; dispOpt.textContent = "🖥️ 擷取分頁／系統聲音（Google Meet / Zoom）";
+  sel.appendChild(dispOpt);
+  devs.forEach(d => {
+    if(!d.deviceId || d.deviceId === "default") return;
+    const o = document.createElement("option");
+    o.value = d.deviceId; o.textContent = d.label;
+    sel.appendChild(o);
+  });
+  sel.value = [...sel.options].some(o => o.value === saved) ? saved : "default";
+  S().micDeviceId = sel.value;
+}
 function setMic(){
   const l = $("#listen");
-  l.textContent = listening ? "● 正在聽…" : "● 開始聽" + (LANG_ZH[S().audLang] || "");
+  const isLive = S().micEngine === "live";
+  l.textContent = listening ? (isLive ? "● Gemini Live 串流中…" : "● 正在聽…") : (isLive ? "⚡ 開始即時串流" : ("● 開始聽" + (LANG_ZH[S().audLang] || "")));
   l.disabled = listening; $("#stop").disabled = !listening;
   l.classList.toggle("live", listening);
-  $("#micState").textContent = listening ? "● 正在聽" : "尚未收音";
+  $("#micState").textContent = listening ? (isLive ? "⚡ Live 即時翻譯" : "● 正在聽") : "尚未收音";
   $("#micState").classList.toggle("rec", listening);
+  const devSel = $("#micDevice"), engSel = $("#micEngine");
+  if(devSel) devSel.disabled = listening;
+  if(engSel) engSel.disabled = listening;
+}
+async function startLiveMic(){
+  const AudioCore = window.PaperCueAudio;
+  if(!AudioCore){ status("音訊模組尚未載入，請重新整理頁面。", true); return; }
+  const gKey = (state.apiKeys && state.apiKeys.gemini || "").trim();
+  if(!gKey){
+    status("使用 Gemini Live 超低延遲串流需要 Google Gemini API 金鑰。請在下方「設定」選擇 Google Gemini 並貼上金鑰，或切換為「瀏覽器內建語音辨識」。", true);
+    $("#settingsCard").open = true;
+    return;
+  }
+  if(cur && cur.answer){ cur = null; viewing = null; q().value = ""; renderAll(); }
+  const glossary = AudioCore.extractGlossaryTerms(T().docs, 50).join(", ");
+  listening = true; setMic();
+  status(S().micDeviceId === "__display__"
+    ? "請在跳出的視窗選擇 Google Meet／Zoom 分頁（或整個螢幕），並勾選「分享分頁音訊 / 分享系統音訊」…"
+    : "正在連線 Gemini Live 並啟動外接麥克風…");
+  let liveInput = q().value.trim();
+  let liveZh = "";
+  try{
+    liveMic = new AudioCore.MicCapture({
+      deviceId: S().micDeviceId || "default",
+      packetMs: 100,
+      onLevel: rms => updateVu(rms),
+      onPcm: pcm => { if(liveSess) liveSess.sendPcm16k(pcm); },
+      onEnded: () => { stopMic(); status("分頁／系統聲音分享已結束。"); }
+    });
+    const label = await liveMic.start();
+    liveSess = new AudioCore.GeminiLiveSession({
+      apiKey: gKey,
+      model: S().geminiLiveModel || "gemini-4-live-translate",
+      targetLang: "zh-TW",
+      glossary,
+      onInput: chunk => {
+        liveInput = (liveInput + chunk).slice(-6000);
+        q().value = liveInput.trim();
+        grow();
+        const it = ensureItem(q().value);
+        it.clean = it.raw;
+        it.tRaw = it.raw;
+        renderQuestion();
+      },
+      onOutput: chunk => {
+        liveZh += chunk;
+        const it = ensureItem(q().value.trim() || "（即時語音輸入）");
+        it.zh = liveZh.trim();
+        it.tStatus = "done";
+        it.tRaw = it.raw;
+        renderQuestion();
+      },
+      onTurnComplete: () => {
+        if(liveInput && !/\s$/.test(liveInput)) liveInput += " ";
+        if(liveZh && !/\n$/.test(liveZh)) liveZh += "\n";
+        renderHistory(); renderTalks(); save();
+      },
+      onGoAway: () => {
+        status("Gemini Live 連線即將到達上限，請在空檔按停止後重新啟動。", true);
+      },
+      onError: msg => {
+        status("Gemini Live 發生錯誤：" + msg, true);
+        stopMic();
+      },
+      onClose: () => {
+        if(listening){
+          stopMic();
+          status("Gemini Live 連線已關閉。可再按「開始即時串流」重連。");
+        }
+      }
+    });
+    await liveSess.connect();
+    if(S().micDeviceId !== "__display__") refreshMicDevices(false);
+    status("⚡ Gemini Live 即時串流中" + (label ? ("（" + label + "）") : "") + "，請保持頁面開啟。");
+  }catch(err){
+    stopMic();
+    status("無法啟動 Gemini Live：" + (err && err.message ? err.message : String(err)), true);
+  }
 }
 function startMic(){
-  if(!SR){ status("這個瀏覽器不支援語音辨識。iPhone 請用 Safari，電腦請用 Chrome；也可以直接輸入問題。", true); return; }
+  if(S().micEngine === "live" && !IN_VIEWER){ startLiveMic(); return; }
+  if(S().micDeviceId === "__display__"){
+    status("「擷取分頁／系統聲音」需搭配「⚡ Gemini Live 超低延遲串流」使用，請先切換左側引擎。", true);
+    return;
+  }
+  if(!SR){ status("這個瀏覽器不支援內建語音辨識。請改選「⚡ Gemini Live 超低延遲串流」，或直接使用 Chrome／Safari。", true); return; }
   if(cur && cur.answer){ cur = null; viewing = null; q().value = ""; renderAll(); }
   try{
     rec = new SR(); rec.lang = S().audLang; rec.continuous = true; rec.interimResults = true;
@@ -913,7 +1029,14 @@ function startMic(){
     listening = true; setMic(); rec.start();
   }catch(err){ listening = false; setMic(); status("無法啟動收音，請再按一次或直接輸入問題。", true); }
 }
-function stopMic(){ listening = false; try{ rec && rec.stop(); }catch(e){} setMic(); }
+function stopMic(){
+  listening = false;
+  try{ rec && rec.stop(); }catch(e){}
+  if(liveMic){ try{ liveMic.stop(); }catch(e){} liveMic = null; }
+  if(liveSess){ try{ liveSess.sendAudioStreamEnd(); liveSess.close(); }catch(e){} liveSess = null; }
+  updateVu(0);
+  setMic();
+}
 
 /* ---------------- import ---------------- */
 function loadScript(src){
@@ -1100,6 +1223,30 @@ function bindSettings(){
   $("#rememberKey").onchange = e => { state.rememberKey = e.target.checked; saveLocal(); };
   $("#modelQuick").oninput = e => { S().modelQuick = e.target.value.trim() || MODELS[prov()].quick; $("#modelWarn").hidden = true; saveLocal(); };
   $("#modelQuality").oninput = e => { S().modelQuality = e.target.value.trim() || MODELS[prov()].quality; $("#modelWarn").hidden = true; saveLocal(); };
+  const liveModelEl = $("#geminiLiveModel");
+  if(liveModelEl){
+    liveModelEl.value = S().geminiLiveModel || "gemini-4-live-translate";
+    liveModelEl.oninput = e => { S().geminiLiveModel = e.target.value.trim() || "gemini-4-live-translate"; saveLocal(); };
+  }
+  const micEng = $("#micEngine");
+  if(micEng){
+    micEng.value = S().micEngine || "browser";
+    micEng.onchange = () => { S().micEngine = micEng.value; setMic(); saveLocal(); };
+  }
+  const micDev = $("#micDevice");
+  if(micDev){
+    micDev.onchange = () => { S().micDeviceId = micDev.value; saveLocal(); };
+  }
+  const refMic = $("#refreshMic");
+  if(refMic){
+    refMic.onclick = async () => {
+      refMic.disabled = true;
+      await refreshMicDevices(true);
+      refMic.disabled = false;
+      toast("已更新麥克風清單");
+    };
+  }
+  if(!IN_VIEWER) refreshMicDevices(false);
 }
 function bindTalkFields(){
   const t = T();

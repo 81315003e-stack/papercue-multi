@@ -19,6 +19,10 @@
     </div>
     <button class="chip" id="statusPill" type="button" title="連線設定"><i></i><span id="statusText">連線中…</span></button>
   </div>
+  <nav class="mode-nav only-web" aria-label="切換模式">
+    <a href="index.html" aria-current="page">🎙️ 研討會即時版</a>
+    <a href="emi.html">🎓 EMI 聽課版</a>
+  </nav>
   <div class="talkbar">
     <div class="row between"><label class="label" for="talkSelect">目前報告</label><span class="muted" id="talkCount"></span></div>
     <div class="talk-row">
@@ -84,6 +88,24 @@
         <div class="card-head">
           <h2 class="step" id="qTitle"><span class="num">1</span>對方問了什麼？</h2>
           <div class="row" style="gap:6px"><span class="muted tnum" id="timer"></span><span class="chip" id="micState">尚未收音</span></div>
+        </div>
+        <div class="mic-tools only-web" id="micTools">
+          <div class="mic-tools-row">
+            <select id="micEngine" aria-label="收音引擎">
+              <option value="live">⚡ Gemini Live 超低延遲串流（1–2 秒雙語）</option>
+              <option value="browser">瀏覽器內建語音辨識（免費）</option>
+            </select>
+            <select id="micDevice" aria-label="麥克風或會議聲音來源">
+              <option value="default">系統預設麥克風</option>
+              <option value="__display__">🖥️ 擷取分頁／系統聲音（Google Meet / Zoom）</option>
+            </select>
+            <button class="btn small" id="refreshMic" type="button" title="重新掃描外接麥克風">偵測麥克風</button>
+          </div>
+          <div class="vu-wrap">
+            <span>收音音量</span>
+            <div class="vu" id="vuMeter"><i id="vuBar"></i></div>
+            <span class="tnum" id="vuText">—</span>
+          </div>
         </div>
         <div class="row" id="micRow" style="margin-bottom:10px">
           <button class="btn primary" id="listen" type="button">● 開始聽英文</button>
@@ -197,6 +219,8 @@
               <div class="stack" style="margin-top:8px">
                 <label class="f">速度優先模型<input type="text" id="modelQuick"></label>
                 <label class="f">品質優先模型<input type="text" id="modelQuality"></label>
+                <label class="f">Gemini Live 即時串流模型（研討會超低延遲收音用）<input type="text" id="geminiLiveModel" placeholder="gemini-4-live-translate"></label>
+                <p class="muted" style="margin:0">提示：使用 Gemini Live 收音時會讀取「Google Gemini」已儲存的金鑰，即使擬答選用 Anthropic 或 OpenRouter 也能混搭使用。</p>
                 <p id="modelHelp" class="muted" style="margin:0">查詢可用模型名稱：<a id="modelHelpLink" href="https://openrouter.ai/models" target="_blank" rel="noopener">openrouter.ai/models</a></p>
               </div>
             </details>
@@ -248,6 +272,7 @@
 </main>
 <div class="toast" id="toast" hidden></div>
 
+<script src="audio-core.js"></script>
 <script src="app.js"></script>
 
 </body></html>

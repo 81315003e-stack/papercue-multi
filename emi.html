@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PaperCue EMI">
+<meta name="theme-color" content="#184F41">
+<title>PaperCue EMI · 課程雙語即時字幕</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="mode-web">
+
+<main class="main">
+  <div class="topline">
+    <div class="brand">
+      <div class="logo">Paper<span>Cue</span><small>EMI 聽課雙語字幕</small></div>
+      <span class="eyebrow">RECORD · ALIGN · REVIEW</span>
+    </div>
+    <button class="chip" id="statusPill" type="button" title="連線設定"><i></i><span id="statusText">檢查金鑰…</span></button>
+  </div>
+  <nav class="mode-nav" aria-label="切換模式">
+    <a href="index.html">🎙️ 研討會即時版</a>
+    <a href="emi.html" aria-current="page">🎓 EMI 聽課版</a>
+  </nav>
+
+  <div class="talkbar">
+    <div class="row between"><label class="label" for="courseSelect">目前課程</label><span class="muted" id="courseCount"></span></div>
+    <div class="talk-row">
+      <select id="courseSelect"></select>
+      <button class="btn small" id="addCourse" type="button">＋ 新增課程</button>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="flow">
+      <section class="card" id="listenCard">
+        <div class="card-head">
+          <h2 class="step"><span class="num">1</span>外接麥克風收音</h2>
+          <div class="row" style="gap:6px"><span class="muted tnum" id="timer">00:00</span><span class="chip" id="micState">尚未收音</span></div>
+        </div>
+        <div class="mic-tools">
+          <div class="mic-tools-row">
+            <select id="emiEngine" aria-label="聽譯引擎">
+              <option value="gemini-vad">🎯 Gemini 音訊分段直翻（推薦 · 長課最穩最省）</option>
+              <option value="gemini-live">⚡ Gemini Live 超低延遲串流（1–2 秒跳字）</option>
+              <option value="browser-llm">瀏覽器語音辨識 ＋ 自選文字模型（省音訊費）</option>
+            </select>
+            <select id="micDevice" aria-label="麥克風或會議聲音來源">
+              <option value="default">系統預設麥克風</option>
+              <option value="__display__">🖥️ 擷取分頁／系統聲音（Google Meet / Zoom）</option>
+            </select>
+            <button class="btn small" id="refreshMic" type="button" title="重新掃描外接麥克風">偵測麥克風</button>
+          </div>
+          <div class="vu-wrap">
+            <span>收音音量</span>
+            <div class="vu" id="vuMeter"><i id="vuBar"></i></div>
+            <span class="tnum" id="vuText">—</span>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="startBtn" type="button">● 開始聽課</button>
+          <button class="btn" id="stopBtn" type="button" disabled>停止收音</button>
+          <button class="btn small" id="flushBtn" type="button" disabled title="立刻送出目前這一段">立即翻這段</button>
+        </div>
+        <div id="interim" aria-live="polite"></div>
+        <div id="status" role="status"></div>
+      </section>
+
+      <section class="card" id="streamCard">
+        <div class="card-head">
+          <h2 class="step"><span class="num">2</span>即時雙語字幕流</h2>
+          <div class="row" style="gap:6px">
+            <span class="fs"><button id="fsDown" type="button" aria-label="字體縮小" title="字體縮小">A−</button><button id="fsUp" type="button" aria-label="字體放大" title="字體放大">A+</button></span>
+            <label class="check" style="margin:0"><input type="checkbox" id="showOrig" checked> 顯示原文</label>
+          </div>
+        </div>
+        <div class="emi-toolbar">
+          <input type="text" class="emi-search" id="searchInput" aria-label="搜尋字幕關鍵字" placeholder="搜尋中文或英文關鍵字…">
+          <span class="emi-stats tnum" id="segStats">0 段</span>
+        </div>
+        <div class="emi-stream" id="streamList" aria-live="polite"></div>
+        <div class="jump-wrap" id="jumpWrap" hidden>
+          <button class="btn small primary" id="jumpLatest" type="button">↓ 跳回最新字幕</button>
+        </div>
+        <div class="divider"></div>
+        <div class="row between">
+          <div class="export-row">
+            <button class="btn small secondary" id="exportMd" type="button">匯出 Markdown (.md)</button>
+            <button class="btn small" id="exportSrt" type="button">匯出 SRT (.srt)</button>
+            <button class="btn small" id="exportVtt" type="button">匯出 WebVTT (.vtt)</button>
+          </div>
+          <button class="btn small danger" id="clearSegs" type="button">清除本堂字幕</button>
+        </div>
+      </section>
+    </div>
+
+    <details class="card" id="prepCard" style="order:2">
+      <summary>
+        <div class="label">課前講義與專有名詞</div>
+        <h2>投影片、講義與術語表</h2>
+        <span class="muted" id="prepSummary"></span>
+      </summary>
+      <div class="stack" style="margin-top:12px">
+        <label class="f">課程／單元名稱
+          <input type="text" id="courseTitle" placeholder="例：Machine Learning Week 5 - Attention & Transformers">
+        </label>
+        <div class="two">
+          <label class="f">授課教師<input type="text" id="instructor" placeholder="例：Prof. Lin"></label>
+          <label class="f">上課日期<input type="date" id="courseDate"></label>
+        </div>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇或拖放講義檔案">
+          <b>選擇或拖放課程講義／投影片</b>
+          <span class="muted">PDF、Word、TXT、Markdown，可放多份；自動抽取專有名詞校正翻譯</span>
+          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.markdown,.tex" hidden>
+        </div>
+        <div class="muted" id="importStatus" hidden></div>
+        <div id="docs"></div>
+        <details class="fold">
+          <summary><span class="fold-title">貼上講義或大綱文字</span><span class="muted">Syllabus、投影片重點</span></summary>
+          <div class="stack" style="margin-top:8px">
+            <input type="text" id="pasteName" aria-label="資料名稱" placeholder="名稱，例：Week 5 投影片">
+            <textarea id="pasteText" rows="4" aria-label="貼上的文字"></textarea>
+            <div><button class="btn small" id="pasteAdd" type="button">加入講義</button></div>
+          </div>
+        </details>
+        <label class="f">自訂專有名詞／老師口頭禪（逗號或換行分隔，會優先用於聽寫校正）
+          <textarea id="customTerms" rows="3" placeholder="例：backpropagation, eigenvalue, ANOVA, p-value, confounding variable"></textarea>
+        </label>
+        <div id="autoGlossaryWrap" hidden>
+          <div class="muted">從講義自動抽出的專有名詞：</div>
+          <div class="glossary-tags" id="autoGlossary"></div>
+        </div>
+        <div class="del-row"><button class="btn small danger" id="delCourse" type="button">刪除這門課程</button></div>
+      </div>
+    </details>
+
+    <details class="card more" id="settingsCard">
+      <summary><div class="label">設定</div><h2>收音分段與 API 金鑰（與研討會版共用）</h2></summary>
+      <div class="stack" style="margin-top:12px">
+        <div class="two">
+          <label class="f">講者語言
+            <select id="audLang">
+              <option value="en-US">English</option>
+              <option value="ja-JP">日本語</option>
+              <option value="ko-KR">한국어</option>
+              <option value="de-DE">Deutsch</option>
+              <option value="fr-FR">Français</option>
+              <option value="es-ES">Español</option>
+              <option value="zh-TW">中文</option>
+            </select>
+          </label>
+          <label class="f">收音靈敏度（VAD 門檻）
+            <select id="vadSens">
+              <option value="0.009">高靈敏度（安靜教室／遠距收音）</option>
+              <option value="0.015">標準（建議 · 外接領夾／指向麥克風）</option>
+              <option value="0.028">抗噪（較吵雜環境）</option>
+            </select>
+          </label>
+        </div>
+        <div class="two">
+          <label class="f">停頓幾秒自動切段
+            <select id="vadSilence">
+              <option value="1000">1.0 秒（較快出字幕）</option>
+              <option value="1400">1.4 秒（建議）</option>
+              <option value="2000">2.0 秒（句子較完整）</option>
+            </select>
+          </label>
+          <label class="f">單段最長秒數（防老師連講不停）
+            <select id="vadMaxSec">
+              <option value="10000">10 秒</option>
+              <option value="15000">15 秒（建議）</option>
+              <option value="22000">22 秒</option>
+            </select>
+          </label>
+        </div>
+        <div class="divider" style="margin:4px 0"></div>
+        <p class="muted" style="margin:0">API 金鑰與 <code>index.html</code>（研討會版）共用同一個瀏覽器儲存空間，不需要重複貼上。若選「Gemini 音訊分段直翻」或「Gemini Live」，會直接使用下方 <b>Google Gemini</b> 的金鑰。</p>
+        <label class="f">文字翻譯供應商（瀏覽器辨識模式用，或切換填寫各家金鑰）
+          <select id="provider">
+            <option value="gemini">Google Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </label>
+        <label class="f">API 金鑰<input type="password" id="apiKey" placeholder="AIza..." autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="rememberKey" checked> 記住金鑰（與研討會版同步）</label>
+        <details>
+          <summary class="muted" style="cursor:pointer">進階：指定音訊與文字模型</summary>
+          <div class="stack" style="margin-top:8px">
+            <label class="f">Gemini 音訊分段直翻模型<input type="text" id="geminiAudioModel" placeholder="gemini-3.5-flash-lite"></label>
+            <label class="f">Gemini Live 串流模型<input type="text" id="geminiLiveModel" placeholder="gemini-4-live-translate"></label>
+            <label class="f">文字翻譯模型（瀏覽器辨識模式用）<input type="text" id="textModel" placeholder="依供應商自動帶入"></label>
+          </div>
+        </details>
+        <div class="row"><button class="btn small" id="testBtn" type="button">測試連線</button><span id="testResult" class="muted"></span></div>
+      </div>
+    </details>
+  </div>
+
+  <footer>PaperCue EMI · 所有金鑰與課堂紀錄僅存於本機瀏覽器。</footer>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="audio-core.js"></script>
+<script src="emi.js"></script>
+
+</body></html>

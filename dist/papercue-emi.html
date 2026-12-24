@@ -1,0 +1,1962 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PaperCue EMI">
+<meta name="theme-color" content="#184F41">
+<title>PaperCue EMI · 課程雙語即時字幕</title>
+<style>
+/* PaperCue styles
+   1. Base reset (safe-area padding for phones)
+   2. Design tokens: colors and fonts live in :root — change them here first
+   3. Components, in page order */
+
+/* ---------- 1. Base reset ---------- */
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+
+/* ---------- 2–3. Tokens and components ---------- */
+/* Layout: one column you read top to bottom while someone is talking — hear → understand → respond; prep lives in a side rail (below on phones once it is done). */
+:root{
+  --bg:#F5F4EF; --surface:#FFFFFF; --sunk:#F2F4ED; --ink:#183B33; --muted:#66746A; --line:#DFE2D8;
+  --primary:#184F41; --primary-ink:#FFFFFF; --soft:#E7EDDF; --chip-ink:#4F6636; --accent:#82985B;
+  --live:#C2412D; --live-soft:#F6E3DE; --ok:#2E7D4F; --warn:#9A6A12; --focus:#A1BC71;
+  --f-body:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --f-mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs:22px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0F1513; --surface:#161E1B; --sunk:#1B2420; --ink:#E2EAE5; --muted:#94A39A; --line:#27332E;
+  --primary:#86C2A6; --primary-ink:#0F1513; --soft:#21302A; --chip-ink:#B5CC92; --accent:#A9C27E;
+  --live:#F0735E; --live-soft:#3A2420; --ok:#6CC594; --warn:#E0AE52; --focus:#86C2A6; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0F1513; --surface:#161E1B; --sunk:#1B2420; --ink:#E2EAE5; --muted:#94A39A; --line:#27332E;
+  --primary:#86C2A6; --primary-ink:#0F1513; --soft:#21302A; --chip-ink:#B5CC92; --accent:#A9C27E;
+  --live:#F0735E; --live-soft:#3A2420; --ok:#6CC594; --warn:#E0AE52; --focus:#86C2A6; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--primary)}
+h1,h2,h3{text-wrap:balance;margin:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.main{max-width:760px;margin:0 auto;padding-block:14px 40px}
+.topline{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.brand{display:grid;gap:2px;min-width:0}
+.logo{font-size:23px;font-weight:800;letter-spacing:-1px;line-height:1.2}
+.logo span{color:var(--accent)}
+.logo small{font-size:11px;letter-spacing:1px;font-weight:600;color:var(--muted);margin-left:8px}
+.topline .chip{margin-top:4px;flex:none}
+.eyebrow{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:700}
+.page{display:flex;flex-direction:column;gap:14px}
+.flow{display:grid;gap:12px;min-width:0;order:1}
+.more{order:3}
+body.needs-prep #prep{order:0!important}
+.talkbar{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:18px}
+.talk-row{display:flex;gap:8px;margin-top:6px}
+.talk-row select{flex:1;min-width:0;font-weight:600;font-size:15px;background:var(--sunk)}
+.two{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;min-width:0}
+details.card > summary{list-style:none;cursor:pointer;position:relative;padding-right:44px}
+details.card > summary::-webkit-details-marker{display:none}
+details.card > summary::after{content:"展開";position:absolute;right:0;top:0;font-size:12px;color:var(--muted)}
+details.card[open] > summary::after{content:"收合"}
+.label{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:1px}
+.card h2{font-size:19px;margin:6px 0 12px}
+details.card > summary h2{margin-bottom:2px}
+.muted{font-size:12.5px;color:var(--muted);line-height:1.6}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 16px;cursor:pointer;font-weight:600;min-height:44px;line-height:1.25}
+.btn:hover{border-color:var(--muted)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.btn.secondary{background:var(--soft);border-color:var(--soft)}
+.btn.live{background:var(--live);border-color:var(--live);color:#fff}
+.btn.small{min-height:38px;padding:7px 12px;font-size:13.5px;border-radius:10px}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 11px;border-radius:30px;background:var(--soft);color:var(--chip-ink);border:0;font-weight:600}
+button.chip{cursor:pointer}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.6}
+.chip.ok i{background:var(--ok);opacity:1}.chip.warn i{background:var(--warn);opacity:1}
+.chip.rec{background:var(--live-soft);color:var(--live)}
+.tag{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;border:1px dashed var(--muted);color:var(--muted);border-radius:4px;padding:1px 6px}
+label.f{display:grid;gap:5px;font-size:13px;font-weight:600}
+input[type=text],input[type=password],select,textarea{width:100%;border:1px solid var(--line);background:var(--sunk);border-radius:12px;padding:10px 12px}
+textarea{resize:vertical;line-height:1.6}
+/* composer: the send button sits beside the field, so it stays visible above the phone keyboard */
+.composer{display:flex;gap:8px;align-items:flex-end}
+#question{flex:1;min-width:0;font-size:17px;line-height:1.5;resize:none;overflow-y:auto;max-height:220px;min-height:84px}
+.send{flex:none;width:64px;min-height:56px;border:0;border-radius:14px;background:var(--primary);color:var(--primary-ink);font-weight:700;font-size:15px;line-height:1.15;cursor:pointer;display:grid;place-items:center;padding:8px 4px}
+.send span{font-size:17px}
+.send:disabled{opacity:.45}
+#status{font-size:13px;line-height:1.55;margin:8px 0 0;color:var(--muted)}
+#status:empty{display:none}
+#status.alert{color:var(--ink);background:var(--live-soft);border-radius:10px;padding:10px 12px}
+#interim{font-size:14px;color:var(--muted);font-style:italic;margin-top:6px}
+#interim:empty{display:none}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);margin-top:6px}
+.check input{margin-top:4px}
+/* card heads: one line, numbered only for the live 1-2-3 sequence */
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.card .step{font-size:16px;margin:0;display:flex;align-items:center;gap:8px;letter-spacing:-.2px}
+.step .num{width:22px;height:22px;border-radius:50%;background:var(--primary);color:var(--primary-ink);font-size:12px;font-weight:700;display:inline-grid;place-items:center;flex:none}
+.step.plain{font-size:14px;color:var(--muted)}
+.mini{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--muted);margin-right:8px;font-style:normal}
+.intent{margin:0 0 8px;font-size:14.5px;font-weight:700;line-height:1.5;display:flex;gap:8px;align-items:baseline}
+.intent::before{content:"重點";flex:none;font-size:11px;font-weight:700;background:var(--soft);color:var(--chip-ink);padding:2px 7px;border-radius:6px}
+.intent:empty{display:none}
+.translation{font-size:17px;line-height:1.65;margin:0;font-weight:500}
+.translation p{margin:0}
+.q-orig{font-size:13.5px;line-height:1.55;color:var(--muted);margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.placeholder{font-size:15px;color:var(--muted)}
+.atag{margin:-6px 0 10px;font-size:12px;color:var(--muted)}
+.answer{font-size:var(--fs);line-height:1.5;margin:0;letter-spacing:-.1px}
+.answer p{margin:0 0 .45em}.answer p:last-child{margin:0}
+.streaming .answer p:last-child::after{content:"▍";color:var(--accent);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.zh-block{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.answer-zh{font-size:max(14px, calc(var(--fs) * .8));color:var(--muted);line-height:1.6;margin-top:2px}
+.answer-zh p{margin:0 0 .3em}
+.divider{border-top:1px solid var(--line);margin:18px 0 14px}
+.evid{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.evid summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted);list-style:none;display:flex;gap:6px;align-items:center}
+.evid summary::-webkit-details-marker{display:none}
+.evid summary::before{content:"▸";font-size:11px}
+.evid[open] summary::before{content:"▾"}
+.source{font-size:13.5px;line-height:1.6;background:var(--sunk);padding:10px 14px 10px 28px;border-radius:12px;margin:8px 0 0}
+.source li{margin:2px 0}
+.refine-chips{display:flex;gap:6px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.refine-chips::-webkit-scrollbar{display:none}
+.refine-chips .btn{flex:none;min-height:36px;font-weight:600}
+.refine-hint{display:flex;gap:8px;margin-top:8px}
+.refine-hint input{flex:1;min-width:0}
+.fold summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;font-size:13px}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::before{content:"▸";font-size:11px;color:var(--muted)}
+.fold[open] summary::before{content:"▾"}
+.fold-title{font-weight:600}
+.practice{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.practice .row > div{min-width:0;flex:1 1 200px}
+.del-row{border-top:1px solid var(--line);padding-top:12px}
+body.typing .actions{display:none}
+.err{color:var(--live);font-size:14px;margin-top:10px}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:15px}
+.dots{display:inline-flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:dot 1.2s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.fs{display:inline-flex;gap:6px}
+.fs button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700;font-size:13px}
+.actions{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:6;display:flex;gap:8px;background:var(--bg);background:color-mix(in srgb, var(--bg) 92%, transparent);padding:10px;border-radius:18px;box-shadow:0 4px 20px rgba(24,59,51,.12);border:1px solid var(--line)}
+.actions .grow{flex:1}
+.hist-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 2px;cursor:pointer}
+.hist-item:first-child{border-top:0}
+.hist-item[aria-current="true"] .h-text{font-weight:700}
+.h-meta{font-family:var(--f-mono);font-size:12px;color:var(--muted);padding-top:2px}
+.h-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:18px 14px;text-align:center;cursor:pointer;background:var(--sunk);margin-top:4px}
+.drop.over{border-color:var(--primary);background:var(--soft)}
+.drop b{display:block;font-size:15px}
+.doc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.doc:first-child{border-top:0}
+.doc-name{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.doc-meta{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.danger{color:var(--live)}
+.sync{font-size:12.5px;display:flex;gap:7px;align-items:center;color:var(--muted);margin-top:8px}
+.sync i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.sync.ok i{background:var(--ok)}.sync.warn i{background:var(--warn)}
+.stack{display:grid;gap:12px}
+.steps{margin:4px 0 0;padding-left:20px;font-size:13.5px;line-height:1.6}
+.steps li{margin:2px 0}
+.subhead{font-size:14px;font-weight:700;margin-top:6px}
+.pred{border-top:1px solid var(--line);padding:10px 0}
+.pred:first-child{border-top:0}
+.pred summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none}
+.pred summary::-webkit-details-marker{display:none}
+.pred .pq{font-style:italic;color:var(--muted);font-size:13.5px;font-weight:400}
+.pq-top{display:flex;gap:8px;align-items:baseline}
+.pnum{font-family:var(--f-mono);font-size:12px;color:var(--muted);flex:none;width:14px}
+.ptype{flex:none;font-size:11px;font-weight:700;background:var(--soft);color:var(--chip-ink);padding:1px 7px;border-radius:6px}
+.pqz{font-weight:600;font-size:14.5px;line-height:1.5}
+.pred .pq{margin:2px 0 0 22px}
+.pdir{margin:6px 0 0 22px;font-size:13.5px;font-weight:400;line-height:1.55;color:var(--ink)}
+.pbody{margin:10px 0 4px 22px;display:grid;gap:6px}
+.pbody .source{margin:0}
+.pavoid{font-size:13px;line-height:1.55;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+.badge-avoid{flex:none;font-size:11px;font-weight:700;background:var(--live-soft);color:var(--live);padding:1px 7px;border-radius:6px}
+.pred .pa{font-size:15px;margin:0}
+.pred .paz{font-size:13.5px;color:var(--muted)}
+.ok-text{color:var(--ok)}
+.warn-text{color:var(--warn);font-weight:600}
+.tnum{font-variant-numeric:tabular-nums}
+.empty{font-size:14px;color:var(--muted);padding:6px 0}
+footer{font-size:11.5px;color:var(--muted);margin-top:26px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom, 0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:min(560px, calc(100vw - 32px));z-index:20}
+@media (max-width:520px){.card{padding:16px}.actions{padding:8px}.actions .btn{padding:10px 10px;min-height:44px}.translation{font-size:16.5px}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* Copy that differs between the claude.ai version and the website version */
+body.mode-claude .only-web, body.mode-web .only-claude{display:none!important}
+
+/* ---------- 4. Mode switcher, external mic & VU meter ---------- */
+.mode-nav{display:inline-flex;gap:4px;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:14px}
+.mode-nav a{text-decoration:none;font-size:13px;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:9px;transition:background .15s,color .15s}
+.mode-nav a:hover{color:var(--ink)}
+.mode-nav a[aria-current="page"]{background:var(--primary);color:var(--primary-ink)}
+.mic-tools{display:grid;gap:8px;margin-bottom:10px;padding:10px 12px;background:var(--sunk);border:1px solid var(--line);border-radius:14px}
+.mic-tools-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mic-tools select{flex:1 1 180px;min-width:0;padding:8px 10px;font-size:13px;background:var(--surface)}
+.vu-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.vu{flex:1;height:8px;background:var(--line);border-radius:999px;overflow:hidden;min-width:80px}
+.vu i{display:block;height:100%;width:0%;background:var(--ok);border-radius:999px;transition:width 60ms linear,background .15s}
+.vu.hot i{background:var(--live)}
+.vu.voice i{background:var(--primary)}
+.badge-live{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--chip-ink)}
+
+/* ---------- 5. EMI Lecture Bilingual Subtitle Stream ---------- */
+.emi-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.emi-search{flex:1 1 200px;min-width:0}
+.emi-stats{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.emi-stream{display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto;padding-right:4px;scroll-behavior:smooth}
+.seg{padding:12px 14px;border-radius:14px;background:var(--sunk);border:1px solid var(--line);display:grid;gap:5px}
+.seg.pending{border-style:dashed;opacity:.85}
+.seg.error{border-color:var(--live);background:var(--live-soft)}
+.seg-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.seg-time{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.seg-zh{font-size:var(--fs);line-height:1.55;font-weight:600;color:var(--ink)}
+.seg-orig{font-size:max(13.5px, calc(var(--fs) * .74));line-height:1.55;color:var(--muted)}
+.seg mark{background:var(--soft);color:var(--ink);padding:0 3px;border-radius:4px}
+.jump-wrap{display:flex;justify-content:center;margin-top:8px}
+.glossary-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.glossary-tag{font-family:var(--f-mono);font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--chip-ink)}
+.export-row{display:flex;gap:6px;flex-wrap:wrap}
+
+
+</style>
+</head>
+<body class="mode-web">
+
+<main class="main">
+  <div class="topline">
+    <div class="brand">
+      <div class="logo">Paper<span>Cue</span><small>EMI 聽課雙語字幕</small></div>
+      <span class="eyebrow">RECORD · ALIGN · REVIEW</span>
+    </div>
+    <button class="chip" id="statusPill" type="button" title="連線設定"><i></i><span id="statusText">檢查金鑰…</span></button>
+  </div>
+  <nav class="mode-nav" aria-label="切換模式">
+    <a href="index.html">🎙️ 研討會即時版</a>
+    <a href="emi.html" aria-current="page">🎓 EMI 聽課版</a>
+  </nav>
+
+  <div class="talkbar">
+    <div class="row between"><label class="label" for="courseSelect">目前課程</label><span class="muted" id="courseCount"></span></div>
+    <div class="talk-row">
+      <select id="courseSelect"></select>
+      <button class="btn small" id="addCourse" type="button">＋ 新增課程</button>
+    </div>
+  </div>
+
+  <div class="page">
+    <div class="flow">
+      <section class="card" id="listenCard">
+        <div class="card-head">
+          <h2 class="step"><span class="num">1</span>外接麥克風收音</h2>
+          <div class="row" style="gap:6px"><span class="muted tnum" id="timer">00:00</span><span class="chip" id="micState">尚未收音</span></div>
+        </div>
+        <div class="mic-tools">
+          <div class="mic-tools-row">
+            <select id="emiEngine" aria-label="聽譯引擎">
+              <option value="gemini-vad">🎯 Gemini 音訊分段直翻（推薦 · 長課最穩最省）</option>
+              <option value="gemini-live">⚡ Gemini Live 超低延遲串流（1–2 秒跳字）</option>
+              <option value="browser-llm">瀏覽器語音辨識 ＋ 自選文字模型（省音訊費）</option>
+            </select>
+            <select id="micDevice" aria-label="麥克風或會議聲音來源">
+              <option value="default">系統預設麥克風</option>
+              <option value="__display__">🖥️ 擷取分頁／系統聲音（Google Meet / Zoom）</option>
+            </select>
+            <button class="btn small" id="refreshMic" type="button" title="重新掃描外接麥克風">偵測麥克風</button>
+          </div>
+          <div class="vu-wrap">
+            <span>收音音量</span>
+            <div class="vu" id="vuMeter"><i id="vuBar"></i></div>
+            <span class="tnum" id="vuText">—</span>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="startBtn" type="button">● 開始聽課</button>
+          <button class="btn" id="stopBtn" type="button" disabled>停止收音</button>
+          <button class="btn small" id="flushBtn" type="button" disabled title="立刻送出目前這一段">立即翻這段</button>
+        </div>
+        <div id="interim" aria-live="polite"></div>
+        <div id="status" role="status"></div>
+      </section>
+
+      <section class="card" id="streamCard">
+        <div class="card-head">
+          <h2 class="step"><span class="num">2</span>即時雙語字幕流</h2>
+          <div class="row" style="gap:6px">
+            <span class="fs"><button id="fsDown" type="button" aria-label="字體縮小" title="字體縮小">A−</button><button id="fsUp" type="button" aria-label="字體放大" title="字體放大">A+</button></span>
+            <label class="check" style="margin:0"><input type="checkbox" id="showOrig" checked> 顯示原文</label>
+          </div>
+        </div>
+        <div class="emi-toolbar">
+          <input type="text" class="emi-search" id="searchInput" aria-label="搜尋字幕關鍵字" placeholder="搜尋中文或英文關鍵字…">
+          <span class="emi-stats tnum" id="segStats">0 段</span>
+        </div>
+        <div class="emi-stream" id="streamList" aria-live="polite"></div>
+        <div class="jump-wrap" id="jumpWrap" hidden>
+          <button class="btn small primary" id="jumpLatest" type="button">↓ 跳回最新字幕</button>
+        </div>
+        <div class="divider"></div>
+        <div class="row between">
+          <div class="export-row">
+            <button class="btn small secondary" id="exportMd" type="button">匯出 Markdown (.md)</button>
+            <button class="btn small" id="exportSrt" type="button">匯出 SRT (.srt)</button>
+            <button class="btn small" id="exportVtt" type="button">匯出 WebVTT (.vtt)</button>
+          </div>
+          <button class="btn small danger" id="clearSegs" type="button">清除本堂字幕</button>
+        </div>
+      </section>
+    </div>
+
+    <details class="card" id="prepCard" style="order:2">
+      <summary>
+        <div class="label">課前講義與專有名詞</div>
+        <h2>投影片、講義與術語表</h2>
+        <span class="muted" id="prepSummary"></span>
+      </summary>
+      <div class="stack" style="margin-top:12px">
+        <label class="f">課程／單元名稱
+          <input type="text" id="courseTitle" placeholder="例：Machine Learning Week 5 - Attention & Transformers">
+        </label>
+        <div class="two">
+          <label class="f">授課教師<input type="text" id="instructor" placeholder="例：Prof. Lin"></label>
+          <label class="f">上課日期<input type="date" id="courseDate"></label>
+        </div>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="選擇或拖放講義檔案">
+          <b>選擇或拖放課程講義／投影片</b>
+          <span class="muted">PDF、Word、TXT、Markdown，可放多份；自動抽取專有名詞校正翻譯</span>
+          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.markdown,.tex" hidden>
+        </div>
+        <div class="muted" id="importStatus" hidden></div>
+        <div id="docs"></div>
+        <details class="fold">
+          <summary><span class="fold-title">貼上講義或大綱文字</span><span class="muted">Syllabus、投影片重點</span></summary>
+          <div class="stack" style="margin-top:8px">
+            <input type="text" id="pasteName" aria-label="資料名稱" placeholder="名稱，例：Week 5 投影片">
+            <textarea id="pasteText" rows="4" aria-label="貼上的文字"></textarea>
+            <div><button class="btn small" id="pasteAdd" type="button">加入講義</button></div>
+          </div>
+        </details>
+        <label class="f">自訂專有名詞／老師口頭禪（逗號或換行分隔，會優先用於聽寫校正）
+          <textarea id="customTerms" rows="3" placeholder="例：backpropagation, eigenvalue, ANOVA, p-value, confounding variable"></textarea>
+        </label>
+        <div id="autoGlossaryWrap" hidden>
+          <div class="muted">從講義自動抽出的專有名詞：</div>
+          <div class="glossary-tags" id="autoGlossary"></div>
+        </div>
+        <div class="del-row"><button class="btn small danger" id="delCourse" type="button">刪除這門課程</button></div>
+      </div>
+    </details>
+
+    <details class="card more" id="settingsCard">
+      <summary><div class="label">設定</div><h2>收音分段與 API 金鑰（與研討會版共用）</h2></summary>
+      <div class="stack" style="margin-top:12px">
+        <div class="two">
+          <label class="f">講者語言
+            <select id="audLang">
+              <option value="en-US">English</option>
+              <option value="ja-JP">日本語</option>
+              <option value="ko-KR">한국어</option>
+              <option value="de-DE">Deutsch</option>
+              <option value="fr-FR">Français</option>
+              <option value="es-ES">Español</option>
+              <option value="zh-TW">中文</option>
+            </select>
+          </label>
+          <label class="f">收音靈敏度（VAD 門檻）
+            <select id="vadSens">
+              <option value="0.009">高靈敏度（安靜教室／遠距收音）</option>
+              <option value="0.015">標準（建議 · 外接領夾／指向麥克風）</option>
+              <option value="0.028">抗噪（較吵雜環境）</option>
+            </select>
+          </label>
+        </div>
+        <div class="two">
+          <label class="f">停頓幾秒自動切段
+            <select id="vadSilence">
+              <option value="1000">1.0 秒（較快出字幕）</option>
+              <option value="1400">1.4 秒（建議）</option>
+              <option value="2000">2.0 秒（句子較完整）</option>
+            </select>
+          </label>
+          <label class="f">單段最長秒數（防老師連講不停）
+            <select id="vadMaxSec">
+              <option value="10000">10 秒</option>
+              <option value="15000">15 秒（建議）</option>
+              <option value="22000">22 秒</option>
+            </select>
+          </label>
+        </div>
+        <div class="divider" style="margin:4px 0"></div>
+        <p class="muted" style="margin:0">API 金鑰與 <code>index.html</code>（研討會版）共用同一個瀏覽器儲存空間，不需要重複貼上。若選「Gemini 音訊分段直翻」或「Gemini Live」，會直接使用下方 <b>Google Gemini</b> 的金鑰。</p>
+        <label class="f">文字翻譯供應商（瀏覽器辨識模式用，或切換填寫各家金鑰）
+          <select id="provider">
+            <option value="gemini">Google Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="anthropic">Anthropic</option>
+            <option value="openai">OpenAI</option>
+          </select>
+        </label>
+        <label class="f">API 金鑰<input type="password" id="apiKey" placeholder="AIza..." autocomplete="off"></label>
+        <label class="check"><input type="checkbox" id="rememberKey" checked> 記住金鑰（與研討會版同步）</label>
+        <details>
+          <summary class="muted" style="cursor:pointer">進階：指定音訊與文字模型</summary>
+          <div class="stack" style="margin-top:8px">
+            <label class="f">Gemini 音訊分段直翻模型<input type="text" id="geminiAudioModel" placeholder="gemini-3.5-flash-lite"></label>
+            <label class="f">Gemini Live 串流模型<input type="text" id="geminiLiveModel" placeholder="gemini-4-live-translate"></label>
+            <label class="f">文字翻譯模型（瀏覽器辨識模式用）<input type="text" id="textModel" placeholder="依供應商自動帶入"></label>
+          </div>
+        </details>
+        <div class="row"><button class="btn small" id="testBtn" type="button">測試連線</button><span id="testResult" class="muted"></span></div>
+      </div>
+    </details>
+  </div>
+
+  <footer>PaperCue EMI · 所有金鑰與課堂紀錄僅存於本機瀏覽器。</footer>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/*
+ * PaperCue Shared Audio Core — external mic capture, VU meter, VAD segmenter,
+ * Gemini Live WebSocket client, glossary extraction, and subtitle exporters.
+ *
+ * Used by both:
+ *   - index.html (Conference Real-Time Q&A mode)
+ *   - emi.html   (EMI Lecture Bilingual Subtitle mode)
+ *
+ * Zero dependencies; pure browser JS + Node-testable utilities.
+ */
+(() => {
+"use strict";
+
+// ---- BEGIN audio-utils ----
+function computeRms(float32){
+  if(!float32 || !float32.length) return 0;
+  let sum = 0;
+  for(let i = 0; i < float32.length; i++){ const v = float32[i]; sum += v * v; }
+  return Math.sqrt(sum / float32.length);
+}
+
+function downsampleTo16k(float32, inputRate){
+  if(!float32 || !float32.length) return new Int16Array(0);
+  const targetRate = 16000;
+  if(!inputRate || inputRate === targetRate){
+    const out = new Int16Array(float32.length);
+    for(let i = 0; i < float32.length; i++){
+      const s = Math.max(-1, Math.min(1, float32[i]));
+      out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+    }
+    return out;
+  }
+  const ratio = inputRate / targetRate;
+  const outLen = Math.max(1, Math.floor(float32.length / ratio));
+  const out = new Int16Array(outLen);
+  for(let i = 0; i < outLen; i++){
+    const start = Math.floor(i * ratio);
+    const end = Math.min(float32.length, Math.floor((i + 1) * ratio));
+    let sum = 0, count = 0;
+    for(let j = start; j < end; j++){ sum += float32[j]; count++; }
+    const avg = count ? sum / count : float32[Math.min(start, float32.length - 1)];
+    const s = Math.max(-1, Math.min(1, avg));
+    out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+  }
+  return out;
+}
+
+function concatInt16(chunks){
+  let total = 0;
+  for(const c of chunks) total += c.length;
+  const out = new Int16Array(total);
+  let off = 0;
+  for(const c of chunks){ out.set(c, off); off += c.length; }
+  return out;
+}
+
+function encodeWav16k(int16Samples){
+  const samples = int16Samples instanceof Int16Array ? int16Samples : new Int16Array(0);
+  const dataBytes = samples.length * 2;
+  const buf = new ArrayBuffer(44 + dataBytes);
+  const v = new DataView(buf);
+  const writeStr = (off, str) => { for(let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  v.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  v.setUint32(16, 16, true);       // PCM fmt chunk size
+  v.setUint16(20, 1, true);        // PCM format
+  v.setUint16(22, 1, true);        // mono
+  v.setUint32(24, 16000, true);    // sample rate
+  v.setUint32(28, 32000, true);    // byte rate (16000 * 1 * 2)
+  v.setUint16(32, 2, true);        // block align
+  v.setUint16(34, 16, true);       // bits per sample
+  writeStr(36, "data");
+  v.setUint32(40, dataBytes, true);
+  let pos = 44;
+  for(let i = 0; i < samples.length; i++){ v.setInt16(pos, samples[i], true); pos += 2; }
+  return new Uint8Array(buf);
+}
+
+function uint8ToBase64(bytes){
+  if(!bytes || !bytes.length) return "";
+  if(typeof Buffer !== "undefined" && typeof btoa === "undefined"){
+    return Buffer.from(bytes).toString("base64");
+  }
+  let bin = "";
+  const step = 0x8000;
+  for(let i = 0; i < bytes.length; i += step){
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+function int16ToBase64(int16){
+  return uint8ToBase64(new Uint8Array(int16.buffer, int16.byteOffset, int16.byteLength));
+}
+
+class VadSegmenter {
+  constructor(opts){
+    const o = opts || {};
+    this.rmsThreshold = o.rmsThreshold ?? 0.014;
+    this.silenceMs = o.silenceMs ?? 1350;
+    this.minSpeechMs = o.minSpeechMs ?? 700;
+    this.maxSegmentMs = o.maxSegmentMs ?? 15000;
+    this.preRollMs = o.preRollMs ?? 350;
+    this.sessionStartMs = o.sessionStartMs ?? 0;
+    this.reset(this.sessionStartMs);
+  }
+  reset(sessionStartMs){
+    this.sessionStartMs = sessionStartMs ?? 0;
+    this.preRoll = [];
+    this.preRollSamples = 0;
+    this.chunks = [];
+    this.speechSamples = 0;
+    this.inSpeech = false;
+    this.speechStartMs = 0;
+    this.lastVoiceMs = 0;
+  }
+  push(int16Chunk, rms, nowMs){
+    if(!int16Chunk || !int16Chunk.length) return null;
+    const isVoice = rms >= this.rmsThreshold;
+    const chunkMs = (int16Chunk.length / 16000) * 1000;
+    if(!this.inSpeech){
+      if(isVoice){
+        this.inSpeech = true;
+        this.speechStartMs = Math.max(this.sessionStartMs, nowMs - (this.preRollSamples / 16000) * 1000);
+        this.lastVoiceMs = nowMs;
+        this.chunks = this.preRoll.slice();
+        this.chunks.push(int16Chunk);
+        this.speechSamples = this.preRollSamples + int16Chunk.length;
+        this.preRoll = [];
+        this.preRollSamples = 0;
+      }else{
+        this.preRoll.push(int16Chunk);
+        this.preRollSamples += int16Chunk.length;
+        const maxPreSamples = Math.floor((this.preRollMs / 1000) * 16000);
+        while(this.preRoll.length > 1 && this.preRollSamples - this.preRoll[0].length >= maxPreSamples){
+          this.preRollSamples -= this.preRoll[0].length;
+          this.preRoll.shift();
+        }
+      }
+      return null;
+    }
+    this.chunks.push(int16Chunk);
+    this.speechSamples += int16Chunk.length;
+    if(isVoice) this.lastVoiceMs = nowMs;
+    const elapsedMs = (this.speechSamples / 16000) * 1000;
+    const silentForMs = nowMs - this.lastVoiceMs;
+    if(elapsedMs >= this.maxSegmentMs || (silentForMs >= this.silenceMs && elapsedMs >= this.minSpeechMs + chunkMs)){
+      return this._emit(nowMs);
+    }
+    return null;
+  }
+  flush(nowMs){
+    if(!this.inSpeech) return null;
+    const elapsedMs = (this.speechSamples / 16000) * 1000;
+    if(elapsedMs < this.minSpeechMs){
+      this.inSpeech = false;
+      this.chunks = [];
+      this.speechSamples = 0;
+      return null;
+    }
+    return this._emit(nowMs);
+  }
+  _emit(nowMs){
+    const pcm = concatInt16(this.chunks);
+    const durationMs = Math.round((pcm.length / 16000) * 1000);
+    const startOffsetMs = Math.max(0, Math.round(this.speechStartMs - this.sessionStartMs));
+    const endOffsetMs = Math.max(startOffsetMs + durationMs, Math.round(nowMs - this.sessionStartMs));
+    this.inSpeech = false;
+    this.chunks = [];
+    this.speechSamples = 0;
+    return { pcm, durationMs, startOffsetMs, endOffsetMs };
+  }
+}
+
+function buildGeminiLiveSetup(opts){
+  const o = opts || {};
+  const rawModel = (o.model || "gemini-4-live-translate").trim();
+  const model = rawModel.startsWith("models/") ? rawModel : "models/" + rawModel;
+  const targetLang = o.targetLang || "zh-TW";
+  const glossary = (o.glossary || "").trim();
+  const isTranslateModel = /live-translate/i.test(rawModel);
+
+  const setup = {
+    model,
+    inputAudioTranscription: {},
+    outputAudioTranscription: {}
+  };
+
+  if(isTranslateModel){
+    setup.generationConfig = {
+      responseModalities: ["AUDIO"],
+      translationConfig: {
+        targetLanguageCode: targetLang,
+        echoTargetLanguage: false
+      }
+    };
+    if(glossary){
+      setup.systemInstruction = {
+        parts: [{ text: "Academic lecture / conference interpreting. Preserve or accurately translate these domain terms and names into Traditional Chinese (Taiwan usage):\n" + glossary }]
+      };
+    }
+  }else{
+    setup.generationConfig = {
+      responseModalities: ["TEXT"]
+    };
+    const inst = "You are a real-time simultaneous interpreter. Listen to the spoken audio and immediately output ONLY the natural Traditional Chinese (Taiwan usage) translation. Do not answer the question or add commentary." +
+      (glossary ? "\nDomain terms / context:\n" + glossary : "");
+    setup.systemInstruction = { parts: [{ text: inst }] };
+  }
+  return { setup };
+}
+
+function parseGeminiLiveMessage(raw){
+  let msg = raw;
+  if(typeof raw === "string"){
+    try{ msg = JSON.parse(raw); }catch(e){ return {}; }
+  }
+  if(!msg || typeof msg !== "object") return {};
+  if(msg.error){
+    const m = typeof msg.error === "string" ? msg.error : (msg.error.message || JSON.stringify(msg.error));
+    return { error: m };
+  }
+  const out = {};
+  if(msg.setupComplete) out.setupComplete = true;
+  if(msg.goAway) out.goAway = msg.goAway;
+  const sc = msg.serverContent;
+  if(sc && typeof sc === "object"){
+    if(sc.inputTranscription && typeof sc.inputTranscription.text === "string" && sc.inputTranscription.text){
+      out.inputText = sc.inputTranscription.text;
+    }
+    if(sc.outputTranscription && typeof sc.outputTranscription.text === "string" && sc.outputTranscription.text){
+      out.outputText = sc.outputTranscription.text;
+    }
+    if(sc.modelTurn && Array.isArray(sc.modelTurn.parts)){
+      let txt = "";
+      for(const p of sc.modelTurn.parts){
+        if(p && p.thought !== true && typeof p.text === "string") txt += p.text;
+      }
+      if(txt) out.modelText = txt;
+    }
+    if(sc.turnComplete) out.turnComplete = true;
+    if(sc.interrupted) out.interrupted = true;
+  }
+  return out;
+}
+
+function pad2(n){ return String(Math.floor(n)).padStart(2, "0"); }
+function pad3(n){ return String(Math.floor(n)).padStart(3, "0"); }
+
+function formatSrtTime(ms){
+  const t = Math.max(0, Math.round(ms || 0));
+  const h = Math.floor(t / 3600000);
+  const m = Math.floor((t % 3600000) / 60000);
+  const s = Math.floor((t % 60000) / 1000);
+  const r = t % 1000;
+  return pad2(h) + ":" + pad2(m) + ":" + pad2(s) + "," + pad3(r);
+}
+
+function formatVttTime(ms){
+  return formatSrtTime(ms).replace(",", ".");
+}
+
+function formatClock(ms){
+  const t = Math.max(0, Math.round(ms || 0));
+  const h = Math.floor(t / 3600000);
+  const m = Math.floor((t % 3600000) / 60000);
+  const s = Math.floor((t % 60000) / 1000);
+  return h > 0 ? (pad2(h) + ":" + pad2(m) + ":" + pad2(s)) : (pad2(m) + ":" + pad2(s));
+}
+
+function formatSrt(segments){
+  const list = (segments || []).filter(s => s && (s.orig || s.zh));
+  return list.map((s, idx) => {
+    const start = formatSrtTime(s.startMs);
+    const end = formatSrtTime(Math.max((s.startMs || 0) + 1000, s.endMs || ((s.startMs || 0) + 4000)));
+    const lines = [];
+    if(s.zh) lines.push(s.zh.trim());
+    if(s.orig) lines.push(s.orig.trim());
+    return (idx + 1) + "\n" + start + " --> " + end + "\n" + lines.join("\n");
+  }).join("\n\n") + (list.length ? "\n" : "");
+}
+
+function formatVtt(segments){
+  const list = (segments || []).filter(s => s && (s.orig || s.zh));
+  const body = list.map(s => {
+    const start = formatVttTime(s.startMs);
+    const end = formatVttTime(Math.max((s.startMs || 0) + 1000, s.endMs || ((s.startMs || 0) + 4000)));
+    const lines = [];
+    if(s.zh) lines.push(s.zh.trim());
+    if(s.orig) lines.push(s.orig.trim());
+    return start + " --> " + end + "\n" + lines.join("\n");
+  }).join("\n\n");
+  return "WEBVTT\n\n" + body + (body ? "\n" : "");
+}
+
+function formatLectureMd(course, segments){
+  const c = course || {};
+  const list = (segments || []).filter(s => s && (s.orig || s.zh));
+  const lines = [
+    "# " + (c.title || "EMI 課程雙語逐字稿"),
+    ""
+  ];
+  const meta = [];
+  if(c.instructor) meta.push("授課教師：" + c.instructor);
+  if(c.date) meta.push("日期：" + c.date);
+  if(c.docs && c.docs.length) meta.push("參考講義：" + c.docs.map(d => d.name).join("、"));
+  if(meta.length) lines.push(meta.join(" · "), "");
+  lines.push("---", "");
+  for(const s of list){
+    lines.push("### [" + formatClock(s.startMs) + "]");
+    if(s.zh) lines.push(s.zh.trim(), "");
+    if(s.orig) lines.push("> " + s.orig.trim(), "");
+  }
+  return lines.join("\n");
+}
+
+function extractGlossaryTerms(docs, maxTerms){
+  const limit = maxTerms || 60;
+  const text = (docs || []).map(d => d && d.text ? d.text : "").join("\n");
+  if(!text.trim()) return [];
+  const counts = new Map();
+  const add = term => {
+    const t = term.trim();
+    if(t.length < 2 || t.length > 48) return;
+    counts.set(t, (counts.get(t) || 0) + 1);
+  };
+  // Acronyms like CNN, LoRA, ANOVA, p-value, RNA-seq
+  const acro = text.match(/\b[A-Z][A-Za-z0-9-]{1,12}\b/g) || [];
+  const stop = new Set(["The","This","That","These","Those","With","From","Into","When","Where","What","Which","While","There","Their","They","Your","About","After","Before","Table","Figure","Page","Section","Chapter","Slide","Note","Example","Summary","Introduction","Conclusion","References","Appendix"]);
+  for(const w of acro){
+    if(!stop.has(w) && (/[A-Z]{2,}/.test(w) || /[a-z][A-Z]/.test(w) || /-/.test(w))) add(w);
+  }
+  // Multi-word capitalized technical phrases (e.g. Gradient Descent, Cross Validation)
+  const phrases = text.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3}\b/g) || [];
+  for(const p of phrases){
+    const first = p.split(/\s+/)[0];
+    if(!stop.has(first)) add(p);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
+    .slice(0, limit)
+    .map(e => e[0]);
+}
+// ---- END audio-utils ----
+
+/* ---------------- browser microphone capture ---------------- */
+async function listAudioInputs(requestPermission){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return [];
+  if(requestPermission && navigator.mediaDevices.getUserMedia){
+    try{
+      const tmp = await navigator.mediaDevices.getUserMedia({ audio: true });
+      tmp.getTracks().forEach(t => t.stop());
+    }catch(e){}
+  }
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  return devs.filter(d => d.kind === "audioinput").map((d, i) => ({
+    deviceId: d.deviceId,
+    label: d.label || ("麥克風 " + (i + 1))
+  }));
+}
+
+class MicCapture {
+  constructor(opts){
+    this.opts = opts || {};
+    this.stream = null;
+    this.ctx = null;
+    this.source = null;
+    this.processor = null;
+    this.gain = null;
+    this.running = false;
+    this.pending = [];
+    this.pendingLen = 0;
+    this.packetSamples = Math.round(((this.opts.packetMs || 100) / 1000) * 16000);
+  }
+  async start(){
+    const isDisplay = this.opts.deviceId === "__display__";
+    if(isDisplay){
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){
+        throw new Error("此瀏覽器不支援分頁／系統聲音擷取，請使用電腦版 Chrome 或 Edge。");
+      }
+      this.stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        },
+        systemAudio: "include",
+        preferCurrentTab: false
+      });
+      const audioTracks = this.stream.getAudioTracks();
+      if(!audioTracks.length){
+        this.stream.getTracks().forEach(t => t.stop());
+        this.stream = null;
+        throw new Error("未偵測到音訊！請在跳出的視窗選擇 Google Meet／Zoom 分頁（或整個螢幕），並務必勾選「分享分頁音訊 / 分享系統音訊」。");
+      }
+      audioTracks[0].addEventListener("ended", () => {
+        if(this.running && this.opts.onEnded) this.opts.onEnded();
+      });
+    }else{
+      if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+        throw new Error("此瀏覽器不支援外接麥克風收音（需要 HTTPS 或 localhost）。");
+      }
+      const audioConstraint = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      };
+      if(this.opts.deviceId && this.opts.deviceId !== "default"){
+        audioConstraint.deviceId = { ideal: this.opts.deviceId };
+      }
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint });
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioCtx();
+    if(this.ctx.state === "suspended") await this.ctx.resume();
+    this.source = this.ctx.createMediaStreamSource(this.stream);
+    this.processor = this.ctx.createScriptProcessor(4096, 1, 1);
+    this.gain = this.ctx.createGain();
+    this.gain.gain.value = 0;
+    this.running = true;
+
+    this.processor.onaudioprocess = ev => {
+      if(!this.running) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      const rms = computeRms(input);
+      if(this.opts.onLevel) this.opts.onLevel(rms);
+      const pcm = downsampleTo16k(input, this.ctx.sampleRate);
+      if(!pcm.length) return;
+      this.pending.push(pcm);
+      this.pendingLen += pcm.length;
+      if(this.pendingLen >= this.packetSamples){
+        const merged = concatInt16(this.pending);
+        this.pending = [];
+        this.pendingLen = 0;
+        if(this.opts.onPcm) this.opts.onPcm(merged, rms, Date.now());
+      }
+    };
+
+    this.source.connect(this.processor);
+    this.processor.connect(this.gain);
+    this.gain.connect(this.ctx.destination);
+    const track = this.stream.getAudioTracks()[0];
+    return isDisplay ? ("分頁／系統聲音" + (track && track.label ? ("：" + track.label) : "")) : (track ? track.label : "");
+  }
+  stop(){
+    this.running = false;
+    if(this.pendingLen && this.opts.onPcm){
+      const merged = concatInt16(this.pending);
+      this.pending = [];
+      this.pendingLen = 0;
+      this.opts.onPcm(merged, 0, Date.now());
+    }
+    try{ this.processor && this.processor.disconnect(); }catch(e){}
+    try{ this.source && this.source.disconnect(); }catch(e){}
+    try{ this.gain && this.gain.disconnect(); }catch(e){}
+    try{ this.stream && this.stream.getTracks().forEach(t => t.stop()); }catch(e){}
+    try{ this.ctx && this.ctx.close(); }catch(e){}
+    this.processor = this.source = this.gain = this.stream = this.ctx = null;
+  }
+}
+
+/* ---------------- Gemini Live WebSocket session ---------------- */
+class GeminiLiveSession {
+  constructor(opts){
+    this.opts = opts || {};
+    this.ws = null;
+    this.ready = false;
+    this.closedByUser = false;
+  }
+  connect(){
+    return new Promise((resolve, reject) => {
+      const key = (this.opts.apiKey || "").trim();
+      if(!key){ reject(new Error("缺少 Gemini API 金鑰")); return; }
+      const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.BidiGenerateContent?key=" + encodeURIComponent(key);
+      let settled = false;
+      const ws = new WebSocket(url);
+      this.ws = ws;
+      this.ready = false;
+      this.closedByUser = false;
+
+      const timer = setTimeout(() => {
+        if(!settled){
+          settled = true;
+          try{ ws.close(); }catch(e){}
+          reject(new Error("Gemini Live 連線逾時，請確認網路或模型名稱。"));
+        }
+      }, 12000);
+
+      ws.onopen = () => {
+        const payload = buildGeminiLiveSetup({
+          model: this.opts.model || "gemini-4-live-translate",
+          targetLang: this.opts.targetLang || "zh-TW",
+          glossary: this.opts.glossary || ""
+        });
+        ws.send(JSON.stringify(payload));
+      };
+
+      ws.onmessage = async ev => {
+        let text = "";
+        if(typeof ev.data === "string") text = ev.data;
+        else if(ev.data instanceof Blob) text = await ev.data.text();
+        else if(ev.data instanceof ArrayBuffer) text = new TextDecoder().decode(ev.data);
+        const parsed = parseGeminiLiveMessage(text);
+        if(parsed.error){
+          if(!settled){ settled = true; clearTimeout(timer); reject(new Error(parsed.error)); }
+          else if(this.opts.onError) this.opts.onError(parsed.error);
+          return;
+        }
+        if(parsed.setupComplete && !this.ready){
+          this.ready = true;
+          if(!settled){ settled = true; clearTimeout(timer); resolve(); }
+          if(this.opts.onReady) this.opts.onReady();
+        }
+        if(parsed.inputText && this.opts.onInput) this.opts.onInput(parsed.inputText);
+        if(parsed.outputText && this.opts.onOutput) this.opts.onOutput(parsed.outputText);
+        if(parsed.modelText && this.opts.onOutput) this.opts.onOutput(parsed.modelText);
+        if(parsed.turnComplete && this.opts.onTurnComplete) this.opts.onTurnComplete();
+        if(parsed.goAway && this.opts.onGoAway) this.opts.onGoAway(parsed.goAway);
+      };
+
+      ws.onerror = () => {
+        if(!settled){
+          settled = true; clearTimeout(timer);
+          reject(new Error("Gemini Live WebSocket 連線失敗，請確認金鑰與模型名稱。"));
+        }else if(this.opts.onError){
+          this.opts.onError("即時串流連線中斷");
+        }
+      };
+
+      ws.onclose = ev => {
+        this.ready = false;
+        if(!settled){
+          settled = true; clearTimeout(timer);
+          const reason = ev.reason ? ("（" + ev.reason + "）") : ("（code " + ev.code + "）");
+          reject(new Error("Gemini Live 連線被關閉" + reason));
+        }else if(!this.closedByUser && this.opts.onClose){
+          this.opts.onClose(ev);
+        }
+      };
+    });
+  }
+  sendPcm16k(int16){
+    if(!this.ws || !this.ready || this.ws.readyState !== 1) return;
+    const data = int16ToBase64(int16);
+    this.ws.send(JSON.stringify({
+      realtimeInput: {
+        audio: { mimeType: "audio/pcm;rate=16000", data }
+      }
+    }));
+  }
+  sendAudioStreamEnd(){
+    if(!this.ws || !this.ready || this.ws.readyState !== 1) return;
+    this.ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+  }
+  close(){
+    this.closedByUser = true;
+    this.ready = false;
+    if(this.ws){
+      try{ this.ws.close(1000, "user_stop"); }catch(e){}
+      this.ws = null;
+    }
+  }
+}
+
+window.PaperCueAudio = {
+  computeRms,
+  downsampleTo16k,
+  concatInt16,
+  encodeWav16k,
+  uint8ToBase64,
+  int16ToBase64,
+  VadSegmenter,
+  buildGeminiLiveSetup,
+  parseGeminiLiveMessage,
+  formatSrtTime,
+  formatVttTime,
+  formatClock,
+  formatSrt,
+  formatVtt,
+  formatLectureMd,
+  extractGlossaryTerms,
+  listAudioInputs,
+  MicCapture,
+  GeminiLiveSession
+};
+})();
+
+</script>
+<script>
+/*
+ * PaperCue EMI · 課程雙語即時字幕 — app logic
+ *
+ * Shares API keys with index.html via localStorage["podium.v1"].
+ * Stores EMI courses, lecture slides, glossaries, and bilingual subtitle segments
+ * in localStorage["podium.emi.v1"].
+ */
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const AudioCore = window.PaperCueAudio;
+const SHARED_LS = "podium.v1";
+const EMI_LS = "podium.emi.v1";
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+const PDFW  = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js";
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const TEXT_MODELS = {
+  gemini:     "gemini-3.5-flash-lite",
+  openrouter: "anthropic/claude-haiku-5.5",
+  anthropic:  "claude-haiku-5-5",
+  openai:     "gpt-5.6-luna"
+};
+const PLACEHOLDERS = {
+  gemini: "AIza...", openrouter: "sk-or-...", anthropic: "sk-ant-...", openai: "sk-..."
+};
+const LANG_NAMES = {
+  "en-US":"English", "ja-JP":"Japanese", "ko-KR":"Korean", "de-DE":"German",
+  "fr-FR":"French", "es-ES":"Spanish", "zh-TW":"Mandarin Chinese"
+};
+
+const DEF_SETTINGS = {
+  emiEngine: "gemini-vad",
+  micDeviceId: "default",
+  audLang: "en-US",
+  vadSens: 0.015,
+  vadSilence: 1400,
+  vadMaxSec: 15000,
+  provider: "gemini",
+  geminiAudioModel: "gemini-3.5-flash-lite",
+  geminiLiveModel: "gemini-4-live-translate",
+  textModel: "",
+  fontSize: 18,
+  showOrig: true
+};
+
+let apiKeys = { openrouter:"", openai:"", gemini:"", anthropic:"" };
+let rememberKey = true;
+let state = { courses:[], activeId:null, settings:{ ...DEF_SETTINGS } };
+
+const S = () => state.settings;
+const C = () => state.courses.find(c => c.id === state.activeId) || state.courses[0];
+function newId(){ return Math.random().toString(36).slice(2, 10); }
+function newCourse(o){
+  return Object.assign({
+    id: newId(), title:"", instructor:"", date: new Date().toISOString().slice(0, 10),
+    docs:[], customTerms:"", segments:[], created: Date.now()
+  }, o || {});
+}
+
+/* ---------------- storage (shared keys + EMI courses) ---------------- */
+function loadSharedKeys(){
+  try{
+    const raw = localStorage.getItem(SHARED_LS);
+    if(!raw) return;
+    const p = JSON.parse(raw);
+    if(p && p.apiKeys) apiKeys = { ...apiKeys, ...p.apiKeys };
+    if(typeof p.rememberKey === "boolean") rememberKey = p.rememberKey;
+  }catch(e){}
+}
+function saveSharedKeys(){
+  try{
+    const raw = localStorage.getItem(SHARED_LS);
+    const p = raw ? JSON.parse(raw) : {};
+    p.apiKeys = rememberKey ? { ...apiKeys } : { openrouter:"", openai:"", gemini:"", anthropic:"" };
+    p.rememberKey = rememberKey;
+    localStorage.setItem(SHARED_LS, JSON.stringify(p));
+  }catch(e){}
+}
+function loadEmi(){
+  loadSharedKeys();
+  try{
+    const raw = localStorage.getItem(EMI_LS);
+    if(raw){
+      const d = JSON.parse(raw);
+      state = { ...state, ...d, settings: { ...DEF_SETTINGS, ...(d.settings || {}) } };
+    }
+  }catch(e){}
+  if(!Array.isArray(state.courses) || !state.courses.length) state.courses = [newCourse()];
+  state.courses.forEach(c => {
+    c.docs = Array.isArray(c.docs) ? c.docs : [];
+    c.segments = Array.isArray(c.segments) ? c.segments : [];
+    c.customTerms = c.customTerms || "";
+  });
+  if(!state.courses.some(c => c.id === state.activeId)) state.activeId = state.courses[0].id;
+}
+let saveWarned = false;
+function saveEmi(){
+  try{
+    localStorage.setItem(EMI_LS, JSON.stringify(state));
+  }catch(e){
+    if(!saveWarned){ saveWarned = true; toast("本機儲存空間已滿，建議匯出並清除舊課程紀錄。"); }
+  }
+}
+
+let toastT;
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4200); }
+function status(msg, alert){ const s = $("#status"); s.textContent = msg || ""; s.classList.toggle("alert", !!alert); }
+
+/* ---------------- glossary & context ---------------- */
+function getGlossaryList(){
+  const c = C();
+  const custom = (c.customTerms || "").split(/[,，\n;；]+/).map(s => s.trim()).filter(Boolean);
+  const auto = AudioCore ? AudioCore.extractGlossaryTerms(c.docs, 50) : [];
+  const seen = new Set(), out = [];
+  for(const t of custom.concat(auto)){
+    const k = t.toLowerCase();
+    if(!seen.has(k)){ seen.add(k); out.push(t); }
+  }
+  return { custom, auto, all: out.slice(0, 70) };
+}
+function recentContext(){
+  const segs = C().segments.filter(s => s.status === "done" && (s.orig || s.zh)).slice(-2);
+  if(!segs.length) return "";
+  return segs.map(s => "EN: " + (s.orig || "") + "\nZH: " + (s.zh || "")).join("\n---\n");
+}
+function parseBilingualTags(text){
+  const t = (text || "").trim();
+  if(!t || /\[SILENCE\]/i.test(t)) return { silence:true, orig:"", zh:"" };
+  const om = t.match(/<ORIG>([\s\S]*?)(?:<\/ORIG>|<ZH>|$)/i);
+  const zm = t.match(/<ZH>([\s\S]*?)(?:<\/ZH>|$)/i);
+  if(om || zm){
+    return {
+      silence: false,
+      orig: (om ? om[1] : "").trim(),
+      zh: (zm ? zm[1] : "").trim()
+    };
+  }
+  return { silence:false, orig:"", zh:t };
+}
+
+/* ---------------- API calls ---------------- */
+async function callGeminiAudio(wavBase64){
+  const key = (apiKeys.gemini || "").trim();
+  if(!key) throw new Error("缺少 Google Gemini API 金鑰（AIza...）。");
+  const model = (S().geminiAudioModel || "gemini-3.5-flash-lite").trim();
+  const lang = LANG_NAMES[S().audLang] || "English";
+  const g = getGlossaryList().all;
+  const ctx = recentContext();
+  const prompt = [
+    "You are a live bilingual captioner for a university EMI lecture.",
+    "Listen to the attached audio clip spoken in " + lang + ".",
+    "Task:",
+    "1. Transcribe the spoken content accurately, fixing academic terminology using the course glossary if relevant.",
+    "2. Translate it into natural, clear Traditional Chinese (Taiwan academic usage).",
+    "3. If the audio contains only silence, breathing, coughs, or unintelligible background noise with no speech, reply with exactly: [SILENCE]",
+    C().title ? ("Course: " + C().title) : "",
+    g.length ? ("Course glossary / key terms: " + g.join(", ")) : "",
+    ctx ? ("Previous 1-2 sentences for continuity (do NOT repeat them):\n" + ctx) : "",
+    "Output format (use these exact tags, no markdown fences):",
+    "<ORIG>transcribed original speech</ORIG>",
+    "<ZH>Traditional Chinese translation</ZH>"
+  ].filter(Boolean).join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{
+        role: "user",
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: "audio/wav", data: wavBase64 } }
+        ]
+      }],
+      generationConfig: { maxOutputTokens: 1200, temperature: 0.1 }
+    })
+  });
+  const data = await res.json().catch(() => null);
+  if(!res.ok){
+    const msg = (data && data.error && data.error.message) || ("HTTP " + res.status);
+    throw new Error(msg);
+  }
+  const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+  let text = "";
+  if(Array.isArray(parts)){
+    for(const p of parts) if(p && p.thought !== true && typeof p.text === "string") text += p.text;
+  }
+  return parseBilingualTags(text);
+}
+
+async function callTextTranslate(rawSpeech){
+  const p = S().provider || "gemini";
+  const key = (apiKeys[p] || "").trim();
+  if(!key) throw new Error("缺少 " + p + " 的 API 金鑰。");
+  const model = (S().textModel || "").trim() || TEXT_MODELS[p];
+  const lang = LANG_NAMES[S().audLang] || "English";
+  const g = getGlossaryList().all;
+  const ctx = recentContext();
+  const prompt = [
+    "Clean up and translate this " + lang + " university lecture speech recognition snippet into Traditional Chinese (Taiwan academic usage).",
+    C().title ? ("Course: " + C().title) : "",
+    g.length ? ("Course glossary / key terms: " + g.join(", ")) : "",
+    ctx ? ("Previous sentences for context (do NOT repeat):\n" + ctx) : "",
+    "Spoken snippet:\n" + rawSpeech,
+    "Reply ONLY in this exact format:",
+    "<ORIG>cleaned original sentence</ORIG>",
+    "<ZH>Traditional Chinese translation</ZH>"
+  ].filter(Boolean).join("\n");
+
+  let url, headers, body;
+  if(p === "gemini"){
+    url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+    headers = { "Content-Type":"application/json", "x-goog-api-key":key };
+    body = { contents:[{ role:"user", parts:[{ text:prompt }] }], generationConfig:{ maxOutputTokens:1000, temperature:0.1 } };
+  }else if(p === "anthropic"){
+    url = "https://api.anthropic.com/v1/messages";
+    headers = { "content-type":"application/json", "x-api-key":key, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" };
+    body = { model, max_tokens:1000, messages:[{ role:"user", content:prompt }] };
+  }else if(p === "openai"){
+    url = "https://api.openai.com/v1/chat/completions";
+    headers = { "Content-Type":"application/json", "Authorization":"Bearer " + key };
+    body = { model, max_completion_tokens:1000, messages:[{ role:"user", content:prompt }] };
+  }else{
+    url = "https://openrouter.ai/api/v1/chat/completions";
+    headers = { "Content-Type":"application/json", "Authorization":"Bearer " + key, "X-Title":"PaperCue EMI" };
+    if(location.origin) headers["HTTP-Referer"] = location.origin;
+    body = { model, max_tokens:1000, messages:[{ role:"user", content:prompt }] };
+  }
+  const res = await fetch(url, { method:"POST", headers, body:JSON.stringify(body) });
+  const data = await res.json().catch(() => null);
+  if(!res.ok){
+    const msg = (data && data.error && (data.error.message || data.error)) || ("HTTP " + res.status);
+    throw new Error(String(msg));
+  }
+  let text = "";
+  if(p === "gemini"){
+    const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+    if(Array.isArray(parts)) for(const pt of parts) if(pt && pt.thought !== true && typeof pt.text === "string") text += pt.text;
+  }else if(p === "anthropic"){
+    const blocks = data && data.content;
+    if(Array.isArray(blocks)) for(const b of blocks) if(b && b.type === "text") text += b.text;
+  }else{
+    text = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";
+  }
+  return parseBilingualTags(text);
+}
+
+/* ---------------- recording & engines ---------------- */
+let recording = false, sessionStartMs = 0, timerInt = null;
+let mic = null, vad = null, liveSess = null, srRec = null;
+let srBuffer = "", srTimer = null;
+const retryWavMap = new Map(); // keeps recent WAV base64 in memory for one-click retry (not persisted)
+
+function updateVu(rms){
+  const bar = $("#vuBar"), meter = $("#vuMeter"), txt = $("#vuText");
+  const pct = Math.min(100, Math.round(rms * 380));
+  bar.style.width = pct + "%";
+  meter.classList.toggle("voice", rms >= Number(S().vadSens) && rms < 0.25);
+  meter.classList.toggle("hot", rms >= 0.25);
+  txt.textContent = rms > 0.001 ? (pct + "%") : "—";
+}
+function setRecUi(){
+  const eng = S().emiEngine;
+  $("#startBtn").disabled = recording;
+  $("#startBtn").classList.toggle("live", recording);
+  $("#startBtn").textContent = recording ? "● 聽課收音中…" : "● 開始聽課";
+  $("#stopBtn").disabled = !recording;
+  $("#flushBtn").disabled = !recording || eng === "gemini-live";
+  $("#emiEngine").disabled = recording;
+  $("#micDevice").disabled = recording;
+  $("#micState").textContent = recording ? (eng === "gemini-live" ? "⚡ Live 串流中" : "● 收音分段中") : "尚未收音";
+  $("#micState").classList.toggle("rec", recording);
+}
+function startTimer(){
+  clearInterval(timerInt);
+  timerInt = setInterval(() => {
+    if(!recording || !sessionStartMs) return;
+    $("#timer").textContent = AudioCore.formatClock(Date.now() - sessionStartMs);
+  }, 1000);
+}
+function stopTimer(){ clearInterval(timerInt); timerInt = null; }
+
+function currentOffsetMs(){
+  const segs = C().segments;
+  const base = segs.length ? Math.max(...segs.map(s => s.endMs || 0)) : 0;
+  return sessionStartMs ? (Date.now() - sessionStartMs) : base;
+}
+
+async function processWavSegment(segData){
+  const wavBytes = AudioCore.encodeWav16k(segData.pcm);
+  const wavBase64 = AudioCore.uint8ToBase64(wavBytes);
+  const seg = {
+    id: newId(),
+    startMs: segData.startOffsetMs,
+    endMs: segData.endOffsetMs,
+    orig: "",
+    zh: "",
+    status: "pending",
+    err: ""
+  };
+  retryWavMap.set(seg.id, wavBase64);
+  if(retryWavMap.size > 20){ const firstKey = retryWavMap.keys().next().value; retryWavMap.delete(firstKey); }
+  C().segments.push(seg);
+  renderStream(true);
+  await runWavTranslate(seg, wavBase64);
+}
+
+async function runWavTranslate(seg, wavBase64){
+  seg.status = "pending"; seg.err = "";
+  renderStream(false);
+  try{
+    const r = await callGeminiAudio(wavBase64);
+    if(r.silence || (!r.orig && !r.zh)){
+      C().segments = C().segments.filter(x => x.id !== seg.id);
+      retryWavMap.delete(seg.id);
+      renderStream(false);
+      return;
+    }
+    seg.orig = r.orig;
+    seg.zh = r.zh;
+    seg.status = "done";
+    retryWavMap.delete(seg.id);
+    saveEmi();
+    renderStream(true);
+  }catch(err){
+    seg.status = "error";
+    seg.err = err && err.message ? err.message : String(err);
+    renderStream(false);
+  }
+}
+
+async function processBrowserText(rawText, startMs, endMs){
+  const clean = (rawText || "").trim();
+  if(clean.length < 3) return;
+  const seg = { id:newId(), startMs, endMs, orig:clean, zh:"", status:"pending", err:"" };
+  C().segments.push(seg);
+  renderStream(true);
+  try{
+    const r = await callTextTranslate(clean);
+    seg.orig = r.orig || clean;
+    seg.zh = r.zh || "";
+    seg.status = "done";
+    saveEmi();
+    renderStream(true);
+  }catch(err){
+    seg.status = "error";
+    seg.err = err && err.message ? err.message : String(err);
+    renderStream(false);
+  }
+}
+
+async function startLecture(){
+  const eng = S().emiEngine;
+  if((eng === "gemini-vad" || eng === "gemini-live") && !(apiKeys.gemini || "").trim()){
+    status("此模式需要 Google Gemini API 金鑰（AIza...）。請展開下方「設定」貼上金鑰，或改選瀏覽器辨識模式。", true);
+    $("#settingsCard").open = true;
+    return;
+  }
+  if(eng === "browser-llm"){
+    if(S().micDeviceId === "__display__"){
+      status("「擷取分頁／系統聲音」需搭配「🎯 Gemini 音訊分段直翻」或「⚡ Gemini Live 串流」，請先切換左側引擎。", true);
+      return;
+    }
+    if(!SR){ status("此瀏覽器不支援內建語音辨識，請改用「Gemini 音訊分段直翻」或 Chrome／Safari。", true); return; }
+    if(!(apiKeys[S().provider] || "").trim()){
+      status("請先在下方「設定」貼上 " + S().provider + " 的 API 金鑰。", true);
+      $("#settingsCard").open = true;
+      return;
+    }
+  }
+
+  const prevEnd = C().segments.length ? Math.max(...C().segments.map(s => s.endMs || 0)) : 0;
+  sessionStartMs = Date.now() - prevEnd;
+  recording = true;
+  setRecUi();
+  startTimer();
+  keepAwake();
+  const isDisplay = S().micDeviceId === "__display__";
+  status(isDisplay
+    ? "請在跳出的視窗選擇 Google Meet／Zoom 分頁（或整個螢幕），並勾選「分享分頁音訊 / 分享系統音訊」…"
+    : "正在啟動麥克風…");
+
+  try{
+    if(eng === "gemini-vad"){
+      vad = new AudioCore.VadSegmenter({
+        rmsThreshold: Number(S().vadSens) || 0.015,
+        silenceMs: Number(S().vadSilence) || 1400,
+        minSpeechMs: 750,
+        maxSegmentMs: Number(S().vadMaxSec) || 15000,
+        preRollMs: 350,
+        sessionStartMs
+      });
+      mic = new AudioCore.MicCapture({
+        deviceId: S().micDeviceId || "default",
+        packetMs: 100,
+        onLevel: rms => updateVu(rms),
+        onPcm: (pcm, rms, nowMs) => {
+          if(!vad) return;
+          const emitted = vad.push(pcm, rms, nowMs);
+          if(emitted) processWavSegment(emitted);
+        },
+        onEnded: () => { stopLecture(); status("分頁／系統聲音分享已結束。"); }
+      });
+      const label = await mic.start();
+      if(!isDisplay) refreshMicDevices(false);
+      status("🎯 EMI 分段聽譯中" + (label ? ("（" + label + "）") : "") + "。講者停頓時會自動出雙語字幕，安靜時不耗 API 額度。");
+    }else if(eng === "gemini-live"){
+      const glossary = getGlossaryList().all.join(", ");
+      let curOrig = "", curZh = "", turnStart = currentOffsetMs();
+      mic = new AudioCore.MicCapture({
+        deviceId: S().micDeviceId || "default",
+        packetMs: 100,
+        onLevel: rms => updateVu(rms),
+        onPcm: pcm => { if(liveSess) liveSess.sendPcm16k(pcm); },
+        onEnded: () => { stopLecture(); status("分頁／系統聲音分享已結束。"); }
+      });
+      const label = await mic.start();
+      liveSess = new AudioCore.GeminiLiveSession({
+        apiKey: apiKeys.gemini.trim(),
+        model: S().geminiLiveModel || "gemini-4-live-translate",
+        targetLang: "zh-TW",
+        glossary,
+        onInput: chunk => {
+          if(!curOrig && !curZh) turnStart = currentOffsetMs();
+          curOrig += chunk;
+          $("#interim").textContent = (curZh || curOrig).trim();
+        },
+        onOutput: chunk => {
+          if(!curOrig && !curZh) turnStart = currentOffsetMs();
+          curZh += chunk;
+          $("#interim").textContent = curZh.trim();
+        },
+        onTurnComplete: () => {
+          const orig = curOrig.trim(), zh = curZh.trim();
+          curOrig = ""; curZh = ""; $("#interim").textContent = "";
+          if(orig || zh){
+            C().segments.push({ id:newId(), startMs:turnStart, endMs:currentOffsetMs(), orig, zh, status:"done", err:"" });
+            saveEmi();
+            renderStream(true);
+          }
+        },
+        onGoAway: () => status("Gemini Live 連線即將屆滿，請按停止後再重新開始聽課。", true),
+        onError: msg => { status("Gemini Live 錯誤：" + msg, true); stopLecture(); },
+        onClose: () => { if(recording){ stopLecture(); status("Gemini Live 連線已關閉。"); } }
+      });
+      await liveSess.connect();
+      if(!isDisplay) refreshMicDevices(false);
+      status("⚡ Gemini Live 超低延遲串流中" + (label ? ("（" + label + "）") : "") + "。");
+    }else{
+      srBuffer = "";
+      let segStart = currentOffsetMs();
+      srRec = new SR();
+      srRec.lang = S().audLang;
+      srRec.continuous = true;
+      srRec.interimResults = true;
+      const flushSr = () => {
+        clearTimeout(srTimer);
+        const text = srBuffer.trim();
+        srBuffer = "";
+        if(text){
+          const end = currentOffsetMs();
+          processBrowserText(text, segStart, end);
+          segStart = end;
+        }
+      };
+      srRec.onstart = () => status("瀏覽器語音辨識中，停頓時會自動送文字模型翻譯。");
+      srRec.onresult = e => {
+        let interim = "", fin = "";
+        for(let i = e.resultIndex; i < e.results.length; i++){
+          const r = e.results[i];
+          if(r.isFinal) fin += r[0].transcript + " ";
+          else interim += r[0].transcript;
+        }
+        if(fin){
+          if(!srBuffer) segStart = currentOffsetMs();
+          srBuffer = (srBuffer + " " + fin).trim();
+          clearTimeout(srTimer);
+          if(srBuffer.length > 220) flushSr();
+          else srTimer = setTimeout(flushSr, Number(S().vadSilence) || 1400);
+        }
+        $("#interim").textContent = (srBuffer + " " + interim).trim();
+      };
+      srRec.onerror = e => {
+        if(["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)){
+          stopLecture();
+          status("無法使用麥克風，請在瀏覽器允許麥克風權限。", true);
+        }
+      };
+      srRec.onend = () => {
+        if(recording){ try{ srRec.start(); return; }catch(err){} }
+      };
+      srRec._flushNow = flushSr;
+      srRec.start();
+    }
+  }catch(err){
+    stopLecture();
+    status("無法開始收音：" + (err && err.message ? err.message : String(err)), true);
+  }
+}
+
+function stopLecture(){
+  if(vad){
+    const rem = vad.flush(Date.now());
+    if(rem) processWavSegment(rem);
+    vad = null;
+  }
+  if(srRec && srRec._flushNow){ try{ srRec._flushNow(); }catch(e){} }
+  recording = false;
+  stopTimer();
+  if(mic){ try{ mic.stop(); }catch(e){} mic = null; }
+  if(liveSess){ try{ liveSess.sendAudioStreamEnd(); liveSess.close(); }catch(e){} liveSess = null; }
+  if(srRec){ try{ srRec.stop(); }catch(e){} srRec = null; }
+  clearTimeout(srTimer);
+  $("#interim").textContent = "";
+  updateVu(0);
+  setRecUi();
+  status("已停止收音。可搜尋字幕或匯出 Markdown / SRT / WebVTT。");
+}
+
+/* ---------------- rendering ---------------- */
+let autoFollow = true;
+function appendHighlighted(parent, text, query){
+  if(!query){ parent.textContent = text; return; }
+  const lower = text.toLowerCase(), q = query.toLowerCase();
+  let pos = 0, idx;
+  while((idx = lower.indexOf(q, pos)) >= 0){
+    if(idx > pos) parent.appendChild(document.createTextNode(text.slice(pos, idx)));
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(idx, idx + query.length);
+    parent.appendChild(mark);
+    pos = idx + query.length;
+  }
+  if(pos < text.length) parent.appendChild(document.createTextNode(text.slice(pos)));
+}
+
+function renderStream(shouldScroll){
+  const list = $("#streamList");
+  const q = ($("#searchInput").value || "").trim();
+  const all = C().segments;
+  const filtered = q
+    ? all.filter(s => (s.zh || "").toLowerCase().includes(q.toLowerCase()) || (s.orig || "").toLowerCase().includes(q.toLowerCase()))
+    : all;
+
+  $("#segStats").textContent = q ? (filtered.length + " / " + all.length + " 段") : (all.length + " 段");
+  list.textContent = "";
+
+  if(!filtered.length){
+    const emp = document.createElement("div");
+    emp.className = "empty";
+    emp.textContent = all.length ? "找不到符合關鍵字的字幕段落。" : "按下「開始聽課」後，老師講話的雙語字幕會即時出現在這裡。建議先在下方「課前講義與專有名詞」匯入投影片 PDF。";
+    list.appendChild(emp);
+    return;
+  }
+
+  const showOrig = S().showOrig !== false;
+  filtered.forEach(seg => {
+    const card = document.createElement("article");
+    card.className = "seg" + (seg.status === "pending" ? " pending" : "") + (seg.status === "error" ? " error" : "");
+
+    const head = document.createElement("div");
+    head.className = "seg-head";
+    const time = document.createElement("span");
+    time.className = "seg-time";
+    time.textContent = AudioCore.formatClock(seg.startMs) + " – " + AudioCore.formatClock(seg.endMs);
+    head.appendChild(time);
+
+    const btns = document.createElement("div");
+    btns.className = "row";
+    btns.style.gap = "4px";
+    if(seg.status === "error" && retryWavMap.has(seg.id)){
+      const rb = document.createElement("button");
+      rb.type = "button"; rb.className = "btn small"; rb.textContent = "重試";
+      rb.onclick = () => runWavTranslate(seg, retryWavMap.get(seg.id));
+      btns.appendChild(rb);
+    }
+    if(seg.status === "done"){
+      const cb = document.createElement("button");
+      cb.type = "button"; cb.className = "btn small"; cb.textContent = "複製";
+      cb.onclick = () => {
+        const txt = [seg.zh, seg.orig].filter(Boolean).join("\n");
+        navigator.clipboard && navigator.clipboard.writeText(txt).then(() => toast("已複製此段字幕")).catch(() => {});
+      };
+      btns.appendChild(cb);
+    }
+    head.appendChild(btns);
+    card.appendChild(head);
+
+    if(seg.status === "pending"){
+      const th = document.createElement("div");
+      th.className = "thinking";
+      th.innerHTML = '<span class="dots"><i></i><i></i><i></i></span><span>正在聽寫與翻譯此段…</span>';
+      card.appendChild(th);
+    }else if(seg.status === "error"){
+      const er = document.createElement("div");
+      er.className = "err";
+      er.style.marginTop = "0";
+      er.textContent = "翻譯失敗：" + (seg.err || "未知錯誤");
+      card.appendChild(er);
+    }else{
+      if(seg.zh){
+        const zhEl = document.createElement("div");
+        zhEl.className = "seg-zh";
+        appendHighlighted(zhEl, seg.zh, q);
+        card.appendChild(zhEl);
+      }
+      if(showOrig && seg.orig){
+        const origEl = document.createElement("div");
+        origEl.className = "seg-orig";
+        appendHighlighted(origEl, seg.orig, q);
+        card.appendChild(origEl);
+      }
+    }
+    list.appendChild(card);
+  });
+
+  if(shouldScroll && autoFollow && !q){
+    list.scrollTop = list.scrollHeight;
+  }
+}
+
+function renderStatus(){
+  const p = $("#statusPill"), t = $("#statusText");
+  p.classList.remove("ok", "warn");
+  const eng = S().emiEngine;
+  const hasGemini = !!(apiKeys.gemini || "").trim();
+  const hasProv = !!(apiKeys[S().provider] || "").trim();
+  if((eng === "gemini-vad" || eng === "gemini-live") && hasGemini){
+    p.classList.add("ok"); t.textContent = "Gemini 金鑰就緒";
+  }else if(eng === "browser-llm" && hasProv){
+    p.classList.add("ok"); t.textContent = S().provider + " 金鑰就緒";
+  }else{
+    p.classList.add("warn"); t.textContent = "需要 API 金鑰";
+  }
+}
+
+function renderCourses(){
+  const sel = $("#courseSelect");
+  sel.textContent = "";
+  state.courses.forEach((c, i) => {
+    const o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = (c.title.trim() || ("未命名課程 " + (i + 1))) + (c.segments.length ? ("（" + c.segments.length + " 段）") : "");
+    sel.appendChild(o);
+  });
+  sel.value = C().id;
+  $("#courseCount").textContent = state.courses.length + " 門課程";
+  $("#delCourse").disabled = state.courses.length <= 1;
+}
+
+function renderDocs(){
+  const box = $("#docs");
+  box.textContent = "";
+  const c = C();
+  c.docs.forEach(d => {
+    const row = document.createElement("div"); row.className = "doc";
+    const l = document.createElement("div"); l.style.minWidth = "0";
+    const n = document.createElement("div"); n.className = "doc-name"; n.textContent = d.name;
+    const m = document.createElement("div"); m.className = "doc-meta";
+    m.textContent = (d.pages ? (d.pages + " 頁 · ") : "") + d.text.length.toLocaleString() + " 字元";
+    l.append(n, m);
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn small danger"; b.textContent = "移除";
+    b.onclick = () => { c.docs = c.docs.filter(x => x !== d); saveEmi(); renderDocs(); };
+    row.append(l, b);
+    box.appendChild(row);
+  });
+  const g = getGlossaryList();
+  $("#prepSummary").textContent = c.docs.length || g.all.length
+    ? ("✓ " + c.docs.length + " 份講義 · " + g.all.length + " 個專有名詞將用於校正")
+    : "尚未匯入講義（匯入投影片可大幅提升專業術語辨識準確度）";
+  const wrap = $("#autoGlossaryWrap"), tags = $("#autoGlossary");
+  tags.textContent = "";
+  if(g.auto.length){
+    wrap.hidden = false;
+    g.auto.slice(0, 30).forEach(term => {
+      const sp = document.createElement("span");
+      sp.className = "glossary-tag"; sp.textContent = term;
+      tags.appendChild(sp);
+    });
+  }else{
+    wrap.hidden = true;
+  }
+}
+
+function bindCourseFields(){
+  const c = C();
+  $("#courseTitle").value = c.title;
+  $("#instructor").value = c.instructor;
+  $("#courseDate").value = c.date;
+  $("#customTerms").value = c.customTerms;
+  renderDocs();
+  renderStream(true);
+}
+
+/* ---------------- file import (PDF / DOCX / TXT) ---------------- */
+function loadScript(src){
+  return new Promise((res, rej) => {
+    if(document.querySelector('script[src="' + src + '"]')){ res(); return; }
+    const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load")); document.head.appendChild(s);
+  });
+}
+function tidy(t){ return t.replace(/\r/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(); }
+async function readPdf(file, onPage){
+  await loadScript(PDFJS); await loadScript(PDFW);
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFW;
+  const pdf = await lib.getDocument({ data:new Uint8Array(await file.arrayBuffer()), isEvalSupported:false }).promise;
+  const out = [];
+  for(let p = 1; p <= pdf.numPages; p++){
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    let s = ""; for(const it of tc.items) s += it.str + (it.hasEOL ? "\n" : " ");
+    out.push("[第 " + p + " 頁]\n" + s);
+    onPage && onPage(p, pdf.numPages);
+  }
+  return { text:tidy(out.join("\n\n")), pages:pdf.numPages };
+}
+async function readDocx(file){
+  await loadScript(MAMMOTH);
+  const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+  return { text:tidy(r.value), pages:null };
+}
+async function importFiles(files){
+  const st = $("#importStatus"); st.hidden = false;
+  for(const f of files){
+    st.textContent = "讀取 " + f.name + " …";
+    try{
+      const ext = (f.name.split(".").pop() || "").toLowerCase();
+      let r;
+      if(ext === "pdf") r = await readPdf(f, (p, n) => { st.textContent = "讀取 " + f.name + "：第 " + p + " / " + n + " 頁"; });
+      else if(ext === "docx") r = await readDocx(f);
+      else r = { text:tidy(await f.text()), pages:null };
+      if(!r.text || r.text.length < 20){ toast(f.name + " 讀不到文字。掃描型 PDF 請改貼上文字。"); continue; }
+      C().docs.push({ id:newId(), name:f.name, text:r.text.slice(0, 120000), pages:r.pages });
+    }catch(e){ toast(f.name + " 讀取失敗。"); }
+  }
+  st.hidden = true;
+  saveEmi(); renderDocs(); renderCourses();
+}
+
+/* ---------------- export helpers ---------------- */
+function downloadFile(filename, content, mime){
+  const blob = new Blob([content], { type: mime || "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+function safeBaseName(){
+  const base = (C().title || "emi-lecture").trim().replace(/[\\/:*?"<>|]+/g, "_").slice(0, 50);
+  return base + "-" + (C().date || new Date().toISOString().slice(0, 10));
+}
+
+/* ---------------- mic list & wake lock ---------------- */
+async function refreshMicDevices(requestPerm){
+  const sel = $("#micDevice");
+  if(!sel || !AudioCore) return;
+  const devs = await AudioCore.listAudioInputs(requestPerm);
+  const saved = S().micDeviceId || "default";
+  sel.textContent = "";
+  const defOpt = document.createElement("option");
+  defOpt.value = "default"; defOpt.textContent = "系統預設麥克風";
+  sel.appendChild(defOpt);
+  const dispOpt = document.createElement("option");
+  dispOpt.value = "__display__"; dispOpt.textContent = "🖥️ 擷取分頁／系統聲音（Google Meet / Zoom）";
+  sel.appendChild(dispOpt);
+  devs.forEach(d => {
+    if(!d.deviceId || d.deviceId === "default") return;
+    const o = document.createElement("option");
+    o.value = d.deviceId; o.textContent = d.label;
+    sel.appendChild(o);
+  });
+  sel.value = [...sel.options].some(o => o.value === saved) ? saved : "default";
+  S().micDeviceId = sel.value;
+}
+let wake = null;
+function keepAwake(){
+  if(!navigator.wakeLock || wake) return;
+  navigator.wakeLock.request("screen").then(w => { wake = w; w.addEventListener("release", () => { wake = null; }); }).catch(() => {});
+}
+
+/* ---------------- wiring & boot ---------------- */
+function applyFont(){ document.documentElement.style.setProperty("--fs", (S().fontSize || 18) + "px"); }
+
+function bind(){
+  $("#startBtn").onclick = startLecture;
+  $("#stopBtn").onclick = stopLecture;
+  $("#flushBtn").onclick = () => {
+    if(vad){ const rem = vad.flush(Date.now()); if(rem) processWavSegment(rem); }
+    if(srRec && srRec._flushNow) srRec._flushNow();
+  };
+  $("#refreshMic").onclick = async () => {
+    $("#refreshMic").disabled = true;
+    await refreshMicDevices(true);
+    $("#refreshMic").disabled = false;
+    toast("已更新麥克風清單");
+  };
+  $("#emiEngine").value = S().emiEngine;
+  $("#emiEngine").onchange = e => { S().emiEngine = e.target.value; saveEmi(); renderStatus(); setRecUi(); };
+  $("#micDevice").onchange = e => { S().micDeviceId = e.target.value; saveEmi(); };
+
+  $("#statusPill").onclick = () => { $("#settingsCard").open = true; $("#settingsCard").scrollIntoView({ behavior:"smooth", block:"start" }); };
+  $("#fsUp").onclick = () => { S().fontSize = Math.min(34, (S().fontSize || 18) + 2); applyFont(); saveEmi(); };
+  $("#fsDown").onclick = () => { S().fontSize = Math.max(14, (S().fontSize || 18) - 2); applyFont(); saveEmi(); };
+  $("#showOrig").checked = S().showOrig !== false;
+  $("#showOrig").onchange = e => { S().showOrig = e.target.checked; saveEmi(); renderStream(false); };
+  $("#searchInput").oninput = () => renderStream(false);
+
+  const list = $("#streamList");
+  list.addEventListener("scroll", () => {
+    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    autoFollow = nearBottom;
+    $("#jumpWrap").hidden = nearBottom;
+  });
+  $("#jumpLatest").onclick = () => {
+    autoFollow = true;
+    $("#jumpWrap").hidden = true;
+    list.scrollTop = list.scrollHeight;
+  };
+
+  $("#exportMd").onclick = () => {
+    if(!C().segments.length){ toast("目前還沒有字幕可以匯出。"); return; }
+    downloadFile(safeBaseName() + ".md", AudioCore.formatLectureMd(C(), C().segments), "text/markdown;charset=utf-8");
+  };
+  $("#exportSrt").onclick = () => {
+    if(!C().segments.length){ toast("目前還沒有字幕可以匯出。"); return; }
+    downloadFile(safeBaseName() + ".srt", AudioCore.formatSrt(C().segments), "text/plain;charset=utf-8");
+  };
+  $("#exportVtt").onclick = () => {
+    if(!C().segments.length){ toast("目前還沒有字幕可以匯出。"); return; }
+    downloadFile(safeBaseName() + ".vtt", AudioCore.formatVtt(C().segments), "text/vtt;charset=utf-8");
+  };
+
+  let clearArmed = false, clearT;
+  $("#clearSegs").onclick = () => {
+    const b = $("#clearSegs");
+    if(!clearArmed){ clearArmed = true; b.textContent = "確定清除？"; clearT = setTimeout(() => { clearArmed = false; b.textContent = "清除本堂字幕"; }, 3000); return; }
+    clearTimeout(clearT); clearArmed = false; b.textContent = "清除本堂字幕";
+    C().segments = []; retryWavMap.clear(); $("#timer").textContent = "00:00";
+    saveEmi(); renderCourses(); renderStream(false);
+  };
+
+  $("#courseSelect").onchange = e => {
+    if(recording) stopLecture();
+    state.activeId = e.target.value;
+    saveEmi(); bindCourseFields();
+  };
+  $("#addCourse").onclick = () => {
+    if(recording) stopLecture();
+    const nc = newCourse();
+    state.courses.unshift(nc);
+    state.activeId = nc.id;
+    saveEmi(); renderCourses(); bindCourseFields();
+    $("#prepCard").open = true;
+    $("#courseTitle").focus();
+  };
+  $("#delCourse").onclick = () => {
+    if(state.courses.length <= 1) return;
+    if(recording) stopLecture();
+    state.courses = state.courses.filter(c => c.id !== C().id);
+    state.activeId = state.courses[0].id;
+    saveEmi(); renderCourses(); bindCourseFields();
+  };
+
+  $("#courseTitle").oninput = e => { C().title = e.target.value; renderCourses(); saveEmi(); };
+  $("#instructor").oninput = e => { C().instructor = e.target.value; saveEmi(); };
+  $("#courseDate").onchange = e => { C().date = e.target.value; saveEmi(); };
+  $("#customTerms").oninput = e => { C().customTerms = e.target.value; renderDocs(); saveEmi(); };
+
+  const drop = $("#drop"), fi = $("#fileInput");
+  drop.onclick = () => fi.click();
+  drop.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fi.click(); } };
+  fi.onchange = () => { if(fi.files.length) importFiles([...fi.files]); fi.value = ""; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); if(e.dataTransfer.files.length) importFiles([...e.dataTransfer.files]); };
+  $("#pasteAdd").onclick = () => {
+    const t = tidy($("#pasteText").value);
+    if(t.length < 10){ $("#pasteText").focus(); return; }
+    C().docs.push({ id:newId(), name:$("#pasteName").value.trim() || "貼上的講義", text:t, pages:null });
+    $("#pasteText").value = ""; $("#pasteName").value = "";
+    saveEmi(); renderDocs(); toast("已加入講義");
+  };
+
+  // Settings
+  $("#audLang").value = S().audLang;
+  $("#audLang").onchange = e => { S().audLang = e.target.value; saveEmi(); };
+  $("#vadSens").value = String(S().vadSens);
+  $("#vadSens").onchange = e => { S().vadSens = Number(e.target.value); saveEmi(); };
+  $("#vadSilence").value = String(S().vadSilence);
+  $("#vadSilence").onchange = e => { S().vadSilence = Number(e.target.value); saveEmi(); };
+  $("#vadMaxSec").value = String(S().vadMaxSec);
+  $("#vadMaxSec").onchange = e => { S().vadMaxSec = Number(e.target.value); saveEmi(); };
+
+  const syncKeyUi = () => {
+    const p = S().provider || "gemini";
+    $("#provider").value = p;
+    $("#apiKey").value = apiKeys[p] || "";
+    $("#apiKey").placeholder = PLACEHOLDERS[p] || "";
+    $("#textModel").placeholder = TEXT_MODELS[p] || "";
+    renderStatus();
+  };
+  $("#provider").onchange = e => { S().provider = e.target.value; saveEmi(); syncKeyUi(); };
+  $("#apiKey").oninput = e => { apiKeys[S().provider || "gemini"] = e.target.value.trim(); saveSharedKeys(); renderStatus(); };
+  $("#rememberKey").checked = rememberKey;
+  $("#rememberKey").onchange = e => { rememberKey = e.target.checked; saveSharedKeys(); };
+  $("#geminiAudioModel").value = S().geminiAudioModel;
+  $("#geminiAudioModel").oninput = e => { S().geminiAudioModel = e.target.value.trim() || "gemini-3.5-flash-lite"; saveEmi(); };
+  $("#geminiLiveModel").value = S().geminiLiveModel;
+  $("#geminiLiveModel").oninput = e => { S().geminiLiveModel = e.target.value.trim() || "gemini-4-live-translate"; saveEmi(); };
+  $("#textModel").value = S().textModel || "";
+  $("#textModel").oninput = e => { S().textModel = e.target.value.trim(); saveEmi(); };
+  syncKeyUi();
+
+  $("#testBtn").onclick = async () => {
+    const r = $("#testResult"); r.className = "muted"; r.textContent = "測試中…";
+    try{
+      await callTextTranslate("Hello class, today we will discuss gradient descent.");
+      r.className = "ok-text"; r.textContent = "連線正常，可以開始上課了。";
+    }catch(e){
+      r.textContent = "連線失敗：" + (e && e.message ? e.message : String(e));
+    }
+  };
+}
+
+loadEmi();
+applyFont();
+renderCourses();
+bindCourseFields();
+bind();
+setRecUi();
+refreshMicDevices(false);
+})();
+
+</script>
+
+</body></html>
